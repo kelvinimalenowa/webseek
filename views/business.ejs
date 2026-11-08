@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        <%= prospect.name %> | WebSeek
+    </title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <main>
+        <nav aria-label="Page navigation">
+            <a href="/prospects">Saved prospects</a>
+            <a href="/dashboard">Dashboard</a>
+        </nav>
+
+        <h1>
+            <%= prospect.name %>
+        </h1>
+
+        <section aria-labelledby="business-heading">
+            <h2 id="business-heading">Business information</h2>
+
+            <p>
+                <strong>Industry:</strong>
+                <%= prospect.industry || 'Not listed' %>
+            </p>
+
+            <p>
+                <strong>Location:</strong>
+                <%= prospect.location || 'Not listed' %>
+            </p>
+
+            <% if (prospect.website) { %>
+                <a href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">
+                    Visit website
+                </a>
+                <% } else { %>
+                    <p>No website listed</p>
+                    <% } %>
+        </section>
+
+        <section aria-labelledby="status-heading">
+            <h2 id="status-heading">Prospect status</h2>
+
+            <form action="/prospects/<%= prospect._id %>/status" method="POST">
+                <label for="status">Current stage</label>
+
+                <select id="status" name="status">
+                    <% const currentStatus=prospect.status || 'new' %>
+
+                        <% ['new', 'contacted' , 'interested' , 'won' , 'lost' ].forEach(status=> { %>
+                            <option value="<%= status %>" <%=currentStatus===status ? 'selected' : '' %>
+                                >
+                                <%= status.charAt(0).toUpperCase() + status.slice(1) %>
+                            </option>
+                            <% }) %>
+                </select>
+
+                <button type="submit">Save status</button>
+            </form>
+        </section>
+
+        <section aria-labelledby="analysis-heading">
+            <h2 id="analysis-heading">Website analysis</h2>
+
+            <% if (analysisError) { %>
+                <p role="alert">
+                    Mobile analysis could not be completed. Please try again.
+                </p>
+                <% } %>
+
+                    <h3>Mobile</h3>
+
+                    <% if (typeof prospect.mobileAnalysis?.performance==='number' ) { %>
+                        <p>
+                            Performance:
+                            <strong>
+                                <%= prospect.mobileAnalysis.performance %>/100
+                            </strong>
+                        </p>
+
+                        <% if (prospect.mobileAnalysis.analyzedAt) { %>
+                            <p>
+                                Last analyzed:
+                                <%= new Date(prospect.mobileAnalysis.analyzedAt) .toLocaleString('en-US', {
+                                    timeZone: 'America/New_York' }) %>
+                                    ET
+                            </p>
+                            <% } %>
+                                <% } else { %>
+                                    <p>No mobile analysis available.</p>
+                                    <% } %>
+
+                                        <% if (prospect.website) { %>
+                                            <form action="/prospects/<%= prospect._id %>/analyze" method="POST">
+                                                <button type="submit">Analyze website</button>
+                                            </form>
+
+                                            <p>Analysis may take up to 90 seconds.</p>
+                                            <% } else { %>
+                                                <p>Website analysis could not be completed. Please try again.</p>
+                                                <% } %>
+
+                                                    <h3>Desktop</h3>
+
+                                                    <% if (typeof prospect.desktopAnalysis?.performance==='number' ) {
+                                                        %>
+                                                        <p>
+                                                            Performance:
+                                                            <strong>
+                                                                <%= prospect.desktopAnalysis.performance %>/100
+                                                            </strong>
+                                                        </p>
+
+                                                        <% if (prospect.desktopAnalysis.analyzedAt) { %>
+                                                            <p>
+                                                                Last analyzed:
+                                                                <%= new Date(prospect.desktopAnalysis.analyzedAt)
+                                                                    .toLocaleString('en-US', {
+                                                                    timeZone: 'America/New_York' }) %>
+                                                                    ET
+                                                            </p>
+                                                            <% } %>
+                                                                <% } else { %>
+                                                                    <p>No desktop analysis available.</p>
+                                                                    <% } %>
+        </section>
+
+        <section aria-labelledby="notes-heading">
+            <h2 id="notes-heading">Your notes</h2>
+
+            <% if (notesSaved) { %>
+                <p role="status">Notes saved.</p>
+                <% } %>
+
+                    <form action="/prospects/<%= prospect._id %>/notes" method="POST">
+                        <label for="notes">Research and client notes</label>
+
+                        <p id="notes-help">
+                            Record observations, questions, and proposal ideas.
+                            Maximum 5,000 characters.
+                        </p>
+
+                        <textarea id="notes" name="notes" rows="10" maxlength="5000" aria-describedby="notes-help">
+<%= prospect.notes || '' %></textarea>
+
+                        <button type="submit">Save notes</button>
+                    </form>
+        </section>
+
+        <section aria-labelledby="delete-heading">
+            <h2 id="delete-heading">Delete prospect</h2>
+
+            <p>
+                This permanently removes this saved prospect,
+                including your notes and website analysis.
+            </p>
+
+            <form action="/prospects/<%= prospect._id %>/delete" method="POST"
+                onsubmit="return confirm('Delete this prospect and its saved notes and analysis? This cannot be undone.')">
+                <button type="submit">Delete prospect</button>
+            </form>
+        </section>
+        
+    </main>
+</body>
+
+</html>

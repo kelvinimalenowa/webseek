@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saved prospects | WebSeek</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <main>
+        <nav aria-label="Page navigation">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/discover">Discover</a>
+        </nav>
+
+        <h1>Saved prospects</h1>
+        <p>Businesses you've saved for follow-up.</p>
+
+        <section aria-label="Saved prospects">
+            <% if (prospects.length===0) { %>
+                <p>No saved prospects yet. Visit Discover to find businesses.</p>
+                <% } %>
+
+                    <% prospects.forEach(prospect=> { %>
+                        <article>
+                            <h2>
+                                <a href="/prospects/<%= prospect._id %>">
+                                    <%= prospect.name %>
+                                </a>
+                            </h2>
+                            <p>
+                                <%= prospect.industry %>
+                            </p>
+                            <p>
+                                <%= prospect.location %>
+                            </p>
+
+                            <% if (prospect.website) { %>
+                                <a href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">
+                                    Visit website
+                                </a>
+                                <% } else { %>
+                                    <p>No website listed</p>
+                                    <% } %>
+                        </article>
+                        <% }) %>
+        </section>
+    </main>
+</body>
+
+</html>

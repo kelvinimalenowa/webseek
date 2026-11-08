@@ -5,6 +5,8 @@ require('./config/database')
 
 const app = express() //creating app
 const session = require('express-session')
+const { MongoStore } = require('connect-mongo')
+
 const PORT = 3001
 
 app.set('view engine', 'ejs') //rendering pages
@@ -12,10 +14,15 @@ app.set('view engine', 'ejs') //rendering pages
 app.use(express.static('public')) //pulls from public folder to make css & js accessible 
 app.use(express.urlencoded({ extended: false }))
 
+//middleware
 app.use(session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    store: MongoStore.create({
+        mongoUrl: process.env.MONGO_URI,
+        collectionName: 'sessions'
+    }),
     cookie: {
         httpOnly: true,
         sameSite: 'lax',

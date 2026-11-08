@@ -1,6 +1,24 @@
 const bcrypt = require('bcrypt')
 const User = require('./models/user')
+const Prospect = require('./models/prospect')
 const searchBusinesses = require('../config/places')
+const mongoose = require('mongoose')
+const analyzeWebsite = require('../config/pagespeed')
+
+// business directory website pull
+function getWebsiteUrl(value) {
+    try {
+        const url = new URL(value)
+
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+            return null
+        }
+
+        return url.href
+    } catch {
+        return null
+    }
+}
 
 module.exports = function (app) {
     app.get('/', (req, res) => {
@@ -93,6 +111,7 @@ module.exports = function (app) {
         }
     })
 
+    // discover page
     app.get('/discover', async (req, res) => {
         if (!req.session.userId) {
             return res.redirect('/login')
@@ -116,10 +135,14 @@ module.exports = function (app) {
                 const places = await searchBusinesses(location, industry)
 
                 businesses = places.map(place => ({
+                    sourceId: typeof place.place_id === 'string' ? place.place_id : null,
                     name: place.title || 'Unnamed business',
                     industry: place.type || 'Category not listed',
-                    location: place.address || 'Address not listed'
+                    location: place.address || 'Address not listed',
+                    website: getWebsiteUrl(place.website)
                 }))
+
+                req.session.discoverResults = businesses
             } catch (err) {
                 error = 'Business search could not be completed. Please try again.'
                 res.status(502)
@@ -133,6 +156,302 @@ module.exports = function (app) {
             hasSearched: hasSearched,
             error: error
         })
+    })
+
+    // loading prospects page
+    app.get('/prospects', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        try {
+            const prospects = await Prospect.find({
+                user: req.session.userId
+            })
+                .sort({ createdAt: -1 })
+                .lean()
+
+            res.render('prospects', {
+                prospects: prospects
+            })
+        } catch (err) {
+            return res.status(500).send('Unable to load your prospects.')
+        }
+    })
+
+    // loading specific selected prospect
+    app.get('/prospects/:id', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(404).send('Prospect not found.')
+        }
+
+        try {
+            const prospect = await Prospect.findOne({
+                _id: req.params.id,
+                user: req.session.userId
+            }).lean()
+
+            if (!prospect) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            prospect.website = getWebsiteUrl(prospect.website)
+
+            res.render('business', {
+                prospect: prospect,
+                notesSaved: req.query.notesSaved === '1',
+                analysisError: req.query.analysisError === '1'
+            })
+        } catch (err) {
+            return res.status(500).send('Unable to load this prospect.')
+        }
+    })
+
+    // post route for site analysis
+    app.post('/prospects/:id/analyze/', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(404).send('Prospect not found.')
+        }
+
+        try {
+            const prospect = await Prospect.findOne({
+                _id: req.params.id,
+                user: req.session.userId
+            }).lean()
+
+            if (!prospect) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            const website = getWebsiteUrl(prospect.website)
+
+            if (!website) {
+                return res.status(400).send(
+                    'No website is listed for this prospect to analyze.'
+                )
+            }
+
+            const [mobileAnalysis, desktopAnalysis] = await Promise.all([
+                analyzeWebsite(website, 'mobile'),
+                analyzeWebsite(website, 'desktop')
+            ])
+
+            const updated = await Prospect.findOneAndUpdate(
+                {
+                    _id: prospect._id,
+                    user: req.session.userId
+                },
+                {
+                    $set: {
+                        'mobileAnalysis.performance': mobileAnalysis.performance,
+                        'mobileAnalysis.analyzedAt': mobileAnalysis.analyzedAt,
+                        'desktopAnalysis.performance': desktopAnalysis.performance,
+                        'desktopAnalysis.analyzedAt': desktopAnalysis.analyzedAt
+                    }
+                },
+                {
+                    returnDocument: 'after',
+                    runValidators: true
+                }
+            )
+
+            if (!updated) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            return res.redirect(
+                303,
+                `/prospects/${prospect._id}#analysis-heading`
+            )
+        } catch (err) {
+            console.error('Mobile analysis failed:', err.message)
+
+            return res.redirect(
+                303,
+                `/prospects/${req.params.id}?analysisError=1#analysis-heading`
+            )
+        }
+    })
+
+    // saving attached notes for businesses
+    app.post('/prospects/:id/notes', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(404).send('Prospect not found.')
+        }
+
+        const notes = req.body?.notes
+
+        if (typeof notes !== 'string' || notes.length > 5000) {
+            return res.status(400).send(
+                'Notes must be text with no more than 5,000 characters.'
+            )
+        }
+
+        try {
+            const prospect = await Prospect.findOneAndUpdate(
+                {
+                    _id: req.params.id,
+                    user: req.session.userId
+                },
+                {
+                    $set: { notes: notes }
+                },
+                {
+                    returnDocument: 'after',
+                    runValidators: true
+                }
+            )
+
+            if (!prospect) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            return res.redirect(
+                303,
+                `/prospects/${prospect._id}?notesSaved=1#notes-heading`
+            )
+        } catch (err) {
+            return res.status(500).send(
+                'Unable to save your notes. Please try again.'
+            )
+        }
+    })
+
+    // updating a prospects status
+    app.post('/prospects/:id/status', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(404).send('Prospect not found.')
+        }
+
+        const status = req.body?.status
+        const allowedStatuses = [
+            'new', 'contacted', 'interested', 'won', 'lost'
+        ]
+
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).send('Choose a valid prospect status.')
+        }
+
+        try {
+            const prospect = await Prospect.findOneAndUpdate(
+                {
+                    _id: req.params.id,
+                    user: req.session.userId
+                },
+                {
+                    $set: { status: status }
+                },
+                {
+                    returnDocument: 'after',
+                    runValidators: true
+                }
+            )
+
+            if (!prospect) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            return res.redirect(
+                303,
+                `/prospects/${prospect._id}#status-heading`
+            )
+        } catch (err) {
+            return res.status(500).send(
+                'Unable to save the status. Please try again.'
+            )
+        }
+    })
+
+    // deleting a saved prospect
+    app.post('/prospects/:id/delete', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(404).send('Prospect not found.')
+        }
+
+        try {
+            const prospect = await Prospect.findOneAndDelete({
+                _id: req.params.id,
+                user: req.session.userId
+            })
+
+            if (!prospect) {
+                return res.status(404).send('Prospect not found.')
+            }
+
+            return res.redirect(303, '/prospects')
+        } catch (err) {
+            return res.status(500).send(
+                'Unable to delete this prospect. Please try again.'
+            )
+        }
+    })
+
+    //saving a prospect from discover page
+    app.post('/prospects', async (req, res) => {
+        if (!req.session.userId) {
+            return res.redirect('/login')
+        }
+
+        const sourceId = req.body?.sourceId
+
+        if (typeof sourceId !== 'string' || !sourceId.trim()) {
+            return res.status(400).send('Choose a business to save.')
+        }
+
+        const results = Array.isArray(req.session.discoverResults)
+            ? req.session.discoverResults
+            : []
+
+        const business = results.find(item => item.sourceId === sourceId)
+
+        if (!business) {
+            return res.status(400).send(
+                'This result is no longer available. Run your search again.'
+            )
+        }
+
+        try {
+            await Prospect.init()
+
+            await Prospect.create({
+                user: req.session.userId,
+                sourceId: business.sourceId,
+                name: business.name,
+                industry: business.industry,
+                location: business.location,
+                website: business.website
+            })
+
+            return res.redirect(303, '/prospects')
+        } catch (err) {
+            if (err.code === 11000) {
+                return res.status(409).send('This business is already saved.')
+            }
+
+            return res.status(500).send(
+                'Unable to save this prospect. Please try again.'
+            )
+        }
     })
 
     //sending signup data

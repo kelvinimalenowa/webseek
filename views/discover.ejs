@@ -19,19 +19,9 @@
         <form action="/discover" method="GET">
             <label for="location">Location</label>
             <input type="text" id="location" name="location" placeholder="Boston, MA" value="<%= location %>" required>
-            <label for="industry">Industry</label>
-            <select id="industry" name="industry">
-                <option value="">All industries</option>
-
-                <option value="Café" <%=industry==='Café' ? 'selected' : '' %>>
-                    Cafés
-                </option>
-
-                <option value="Restaurant" <%=industry==='Restaurant' ? 'selected' : '' %>>
-                    Restaurants
-                </option>
-            </select>
-
+            <label for="industry">Industry or business type</label>
+            <input type="text" id="industry" name="industry" placeholder="Dentists, salons, auto repair..."
+                value="<%= industry %>">
             <button type="submit">Search businesses</button>
             <a href="/discover">Clear search</a>
         </form>
@@ -57,6 +47,21 @@
                                     <p>
                                         <%= business.location %>
                                     </p>
+                                    <p>
+                                        <% if (business.website) { %>
+                                            <a href="<%= business.website %>" target="_blank" rel="noopener noreferrer">
+                                                Visit website
+                                            </a>
+                                            <% } else { %>
+                                                No website listed
+                                                <% } %>
+                                    </p>
+                                    <% if (business.sourceId) { %>
+                                        <form action="/prospects" method="POST">
+                                            <input type="hidden" name="sourceId" value="<%= business.sourceId %>">
+                                            <button type="submit">Save to prospects</button>
+                                        </form>
+                                        <% } %>
                                 </article>
                                 <% }) %>
         </section>
