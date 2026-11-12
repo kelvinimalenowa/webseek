@@ -4,6 +4,19 @@ const Prospect = require('./models/prospect')
 const searchBusinesses = require('../config/places')
 const mongoose = require('mongoose')
 const analyzeWebsite = require('../config/pagespeed')
+const MarkdownIt = require('markdown-it')
+
+// converting improvement recommendations to markdown
+const findingMarkdown = new MarkdownIt({
+    html: false,
+    linkify: false
+}).disable('image')
+
+function formatFindingText(value) {
+    return findingMarkdown.renderInline(
+        typeof value === 'string' ? value : ''
+    )
+}
 
 // business directory website pull
 function getWebsiteUrl(value) {
@@ -89,7 +102,7 @@ module.exports = function (app) {
         res.render('signup')
     })
 
-    //displaying dashboard, loads users first name
+    //displaying dashboard, loads users name and contact counts
     app.get('/dashboard', async (req, res) => {
         if (!req.session.userId) {
             return res.redirect('/login')
@@ -103,9 +116,34 @@ module.exports = function (app) {
                 return res.redirect('/login')
             }
 
-            res.render('dashboard', {
-                firstName: user.firstName
+            const prospects = await Prospect.find({
+                user: req.session.userId
             })
+                .select('status')
+                .lean()
+
+            const statusCounts = {
+                new: 0,
+                contacted: 0,
+                interested: 0,
+                won: 0,
+                lost: 0
+            }
+
+            prospects.forEach(prospect => {
+                const status = prospect.status || 'new'
+
+                if (Object.hasOwn(statusCounts, status)) {
+                    statusCounts[status] += 1
+                }
+            })
+
+            res.render('dashboard', {
+                firstName: user.firstName,
+                totalProspects: prospects.length,
+                statusCounts: statusCounts
+            })
+
         } catch (err) {
             return res.status(500).send('Unable to load your dashboard.')
         }
@@ -158,28 +196,52 @@ module.exports = function (app) {
         })
     })
 
-    // loading prospects page
+    // loading and filtering saved prospects
     app.get('/prospects', async (req, res) => {
         if (!req.session.userId) {
             return res.redirect('/login')
         }
 
+        const selectedStatus = typeof req.query.status === 'string'
+            ? req.query.status
+            : ''
+
+        const allowedStatuses = [
+            'new', 'contacted', 'interested', 'won', 'lost'
+        ]
+
+        if (selectedStatus && !allowedStatuses.includes(selectedStatus)) {
+            return res.status(400).send('Choose a valid prospect status.')
+        }
+
+        const filter = {
+            user: req.session.userId
+        }
+
+        if (selectedStatus === 'new') {
+            filter.$or = [
+                { status: 'new' },
+                { status: { $exists: false } }
+            ]
+        } else if (selectedStatus) {
+            filter.status = selectedStatus
+        }
+
         try {
-            const prospects = await Prospect.find({
-                user: req.session.userId
-            })
+            const prospects = await Prospect.find(filter)
                 .sort({ createdAt: -1 })
                 .lean()
 
             res.render('prospects', {
-                prospects: prospects
+                prospects: prospects,
+                selectedStatus: selectedStatus
             })
         } catch (err) {
             return res.status(500).send('Unable to load your prospects.')
         }
     })
 
-    // loading specific selected prospect
+    // loading individual prospect
     app.get('/prospects/:id', async (req, res) => {
         if (!req.session.userId) {
             return res.redirect('/login')
@@ -204,7 +266,8 @@ module.exports = function (app) {
             res.render('business', {
                 prospect: prospect,
                 notesSaved: req.query.notesSaved === '1',
-                analysisError: req.query.analysisError === '1'
+                analysisError: req.query.analysisError === '1',
+                formatFindingText: formatFindingText
             })
         } catch (err) {
             return res.status(500).send('Unable to load this prospect.')
@@ -252,9 +315,16 @@ module.exports = function (app) {
                 {
                     $set: {
                         'mobileAnalysis.performance': mobileAnalysis.performance,
+                        'mobileAnalysis.seo': mobileAnalysis.seo,
+                        'mobileAnalysis.accessibility': mobileAnalysis.accessibility,
                         'mobileAnalysis.analyzedAt': mobileAnalysis.analyzedAt,
+                        'mobileAnalysis.findings': mobileAnalysis.findings,
+
                         'desktopAnalysis.performance': desktopAnalysis.performance,
-                        'desktopAnalysis.analyzedAt': desktopAnalysis.analyzedAt
+                        'desktopAnalysis.seo': desktopAnalysis.seo,
+                        'desktopAnalysis.accessibility': desktopAnalysis.accessibility,
+                        'desktopAnalysis.analyzedAt': desktopAnalysis.analyzedAt,
+                        'desktopAnalysis.findings': desktopAnalysis.findings,
                     }
                 },
                 {
@@ -272,7 +342,7 @@ module.exports = function (app) {
                 `/prospects/${prospect._id}#analysis-heading`
             )
         } catch (err) {
-            console.error('Mobile analysis failed:', err.message)
+            console.error('Website analysis failed:', err.message)
 
             return res.redirect(
                 303,

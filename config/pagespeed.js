@@ -53,11 +53,36 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
         return Math.round(score * 100)
     }
 
+    function getFindings(category) {
+        const references = report.categories?.[category]?.auditRefs || []
+
+        return references
+            .map(reference => report.audits?.[reference.id])
+            .filter(audit =>
+                audit &&
+                ['binary', 'numeric'].includes(audit.scoreDisplayMode) &&
+                typeof audit.score === 'number' &&
+                Number.isFinite(audit.score) &&
+                audit.score >= 0 &&
+                audit.score < 1
+            )
+            .map(audit => ({
+                id: audit.id,
+                category: category,
+                title: audit.title,
+                description: audit.description || ''
+            }))
+    }
+
     return {
         strategy: strategy,
         performance: getScore('performance'),
         seo: getScore('seo'),
         accessibility: getScore('accessibility'),
+        findings: [
+            ...getFindings('seo'),
+            ...getFindings('accessibility')
+        ],
         analyzedAt: report.fetchTime || new Date().toISOString()
     }
 }

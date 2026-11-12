@@ -2,49 +2,65 @@
 <html lang="en">
 
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>WebSeek — Find your next client</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <script defer src="/main.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WebSeek — Find your next client</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/main.js"></script>
 </head>
 
 <body>
-    <aside>
-        <a class="brand" href="#dashboard"><span>↗</span> WebSeek<span class="dot">.</span></a>
-        <p class="eyebrow">YOUR WORKSPACE</p>
+  <aside>
+    <a class="brand" href="#dashboard"><span>↗</span> WebSeek<span class="dot">.</span></a>
 
-        <nav aria-label="Main navigation"><a href="#dashboard">◫ &nbsp; Dashboard</a>
-            <a href="/discover">⌕ &nbsp; Discover</a>
-            <a href="#pipeline">▥ &nbsp; Pipeline</a>
-            <a href="#tasks">✓ &nbsp; Tasks</a>
-            <a href="/prospects">Prospects</a>
-        </nav>
+    <nav aria-label="Main navigation"><a href="#dashboard">◫ &nbsp; Dashboard</a>
+      <a href="/discover">⌕ &nbsp; Discover</a>
+      <a href="#pipeline">▥ &nbsp; Pipeline</a>
+      <a href="#tasks">✓ &nbsp; Tasks</a>
+      <a href="/prospects">Prospects</a>
+    </nav>
 
-        <div class="sidebar-note"><strong>A little research.<br>A new opportunity.</strong>
-            <p>Your next client could be around the corner.</p>
-        </div>
+    <form action="/logout" method="POST">
+      <button type="submit">Log out</button>
+    </form>
+  </aside>
 
-        <footer><span class="avatar">JD</span> Demo workspace</footer>
+  <main>
+    <header>
+    </header>
 
-        <form action="/logout" method="POST">
-            <button type="submit">Log out</button>
-        </form>
-    </aside>
+    <section class="heading">
+      <div>
+        <h1>Welcome back, <%= firstName %>.</h1>
+        <p class="sub">Discover businesses, review their websites, and track your prospects.</p>
+      </div>
+    </section>
 
-    <main>
-        <header>
-            <span>WORKSPACE</span>
-        </header>
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading">Prospect overview</h2>
 
-        <section class="heading">
-            <div>
-                <h1>Welcome back, <%= firstName %>.</h1>
-                <p class="sub">Discover businesses, review their websites, and track your prospects.</p>
-            </div>
-        </section>
-    </main>
-    <div id="toast" role="status"></div>
+      <dl>
+        <dt>Total saved</dt>
+        <dd>
+          <a href="/prospects"><%= totalProspects %></a>
+        </dd>
+
+        <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
+        <dt>
+          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
+        </dt>
+        <dd>
+          <a href="/prospects?status=<%= status %>">
+            <%= statusCounts[status] %>
+          </a>
+        </dd>
+        <% }) %>
+      </dl>
+    </section>
+
+    <footer>
+    </footer>
+  </main>
 </body>
 
 </html>

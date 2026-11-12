@@ -66,6 +66,19 @@ const prospectSchema = new mongoose.Schema({
             max: 100,
             default: null
         },
+        findings: {
+            type: [{
+                _id: false,
+                id: String,
+                category: {
+                    type: String,
+                    enum: ['seo', 'accessibility']
+                },
+                title: String,
+                description: String
+            }],
+            default: undefined
+        },
         analyzedAt: {
             type: Date,
             default: null
@@ -90,6 +103,19 @@ const prospectSchema = new mongoose.Schema({
             min: 0,
             max: 100,
             default: null
+        },
+        findings: {
+            type: [{
+                _id: false,
+                id: String,
+                category: {
+                    type: String,
+                    enum: ['seo', 'accessibility']
+                },
+                title: String,
+                description: String
+            }],
+            default: undefined
         },
         analyzedAt: {
             type: Date,

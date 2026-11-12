@@ -2,70 +2,69 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Discover | WebSeek</title>
-    <link rel="stylesheet" href="/css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discover | WebSeek</title>
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 
 <body>
-    <main>
-        <a href="/dashboard">Back to dashboard</a>
+  <main>
+    <a href="/dashboard">Back to dashboard</a>
 
-        <h1>Discover businesses</h1>
-        <p>Find businesses to research for your next opportunity.</p>
-        <p>Business listings from Google Maps via SerpApi.</p>
+    <h1>Discover businesses</h1>
+    <p>Find businesses to research for your next opportunity.</p>
+    <p>Business listings from Google Maps via SerpApi.</p>
 
-        <form action="/discover" method="GET">
-            <label for="location">Location</label>
-            <input type="text" id="location" name="location" placeholder="Boston, MA" value="<%= location %>" required>
-            <label for="industry">Industry or business type</label>
-            <input type="text" id="industry" name="industry" placeholder="Dentists, salons, auto repair..."
-                value="<%= industry %>">
-            <button type="submit">Search businesses</button>
-            <a href="/discover">Clear search</a>
+    <form action="/discover" method="GET">
+      <label for="location">Location</label>
+      <input type="text" id="location" name="location" placeholder="Boston, MA" value="<%= location %>" required>
+      <label for="industry">Industry or business type</label>
+      <input type="text" id="industry" name="industry" placeholder="Dentists, salons, auto repair..." value="<%= industry %>">
+      <button type="submit">Search businesses</button>
+      <a href="/discover">Clear search</a>
+    </form>
+
+    <section aria-label="Business results">
+      <% if (error) { %>
+      <p role="alert">
+        <%= error %>
+      </p>
+      <% } else if (!hasSearched) { %>
+      <p>Enter a location to search for businesses.</p>
+      <% } else if (businesses.length===0) { %>
+      <p>No businesses found. Try another location or industry.</p>
+      <% } %>
+      <% businesses.forEach(business=> { %>
+      <article>
+        <h2>
+          <%= business.name %>
+        </h2>
+        <p>
+          <%= business.industry %>
+        </p>
+        <p>
+          <%= business.location %>
+        </p>
+        <p>
+          <% if (business.website) { %>
+          <a href="<%= business.website %>" target="_blank" rel="noopener noreferrer">
+            Visit website
+          </a>
+          <% } else { %>
+          No website listed
+          <% } %>
+        </p>
+        <% if (business.sourceId) { %>
+        <form action="/prospects" method="POST">
+          <input type="hidden" name="sourceId" value="<%= business.sourceId %>">
+          <button type="submit">Save to prospects</button>
         </form>
-
-        <section aria-label="Business results">
-            <% if (error) { %>
-                <p role="alert">
-                    <%= error %>
-                </p>
-                <% } else if (!hasSearched) { %>
-                    <p>Enter a location to search for businesses.</p>
-                    <% } else if (businesses.length===0) { %>
-                        <p>No businesses found. Try another location or industry.</p>
-                        <% } %>
-                            <% businesses.forEach(business=> { %>
-                                <article>
-                                    <h2>
-                                        <%= business.name %>
-                                    </h2>
-                                    <p>
-                                        <%= business.industry %>
-                                    </p>
-                                    <p>
-                                        <%= business.location %>
-                                    </p>
-                                    <p>
-                                        <% if (business.website) { %>
-                                            <a href="<%= business.website %>" target="_blank" rel="noopener noreferrer">
-                                                Visit website
-                                            </a>
-                                            <% } else { %>
-                                                No website listed
-                                                <% } %>
-                                    </p>
-                                    <% if (business.sourceId) { %>
-                                        <form action="/prospects" method="POST">
-                                            <input type="hidden" name="sourceId" value="<%= business.sourceId %>">
-                                            <button type="submit">Save to prospects</button>
-                                        </form>
-                                        <% } %>
-                                </article>
-                                <% }) %>
-        </section>
-    </main>
+        <% } %>
+      </article>
+      <% }) %>
+    </section>
+  </main>
 </body>
 
 </html>

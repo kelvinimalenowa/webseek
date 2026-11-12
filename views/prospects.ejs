@@ -2,52 +2,80 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Saved prospects | WebSeek</title>
-    <link rel="stylesheet" href="/css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved prospects | WebSeek</title>
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 
 <body>
-    <main>
-        <nav aria-label="Page navigation">
-            <a href="/dashboard">Dashboard</a>
-            <a href="/discover">Discover</a>
-        </nav>
+  <main>
+    <nav aria-label="Page navigation">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/discover">Discover</a>
+    </nav>
 
-        <h1>Saved prospects</h1>
-        <p>Businesses you've saved for follow-up.</p>
+    <h1>Saved prospects</h1>
+    <p>Businesses you've saved for follow-up.</p>
 
-        <section aria-label="Saved prospects">
-            <% if (prospects.length===0) { %>
-                <p>No saved prospects yet. Visit Discover to find businesses.</p>
-                <% } %>
+    <form action="/prospects" method="GET">
+      <label for="status-filter">Filter by status</label>
 
-                    <% prospects.forEach(prospect=> { %>
-                        <article>
-                            <h2>
-                                <a href="/prospects/<%= prospect._id %>">
-                                    <%= prospect.name %>
-                                </a>
-                            </h2>
-                            <p>
-                                <%= prospect.industry %>
-                            </p>
-                            <p>
-                                <%= prospect.location %>
-                            </p>
+      <select id="status-filter" name="status">
+        <option value="" <%= selectedStatus === '' ? 'selected' : '' %>>
+          All prospects
+        </option>
 
-                            <% if (prospect.website) { %>
-                                <a href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">
-                                    Visit website
-                                </a>
-                                <% } else { %>
-                                    <p>No website listed</p>
-                                    <% } %>
-                        </article>
-                        <% }) %>
-        </section>
-    </main>
+        <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
+        <option value="<%= status %>" <%= selectedStatus === status ? 'selected' : '' %>>
+          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
+        </option>
+        <% }) %>
+      </select>
+
+      <button type="submit">Apply filter</button>
+    </form>
+
+    <section aria-label="Saved prospects">
+      <% if (prospects.length===0) { %>
+      <p>
+        <%= selectedStatus
+        ? 'No prospects match this status.'
+        : 'No saved prospects yet. Visit Discover to find businesses.' %>
+      </p>
+      <% } %>
+
+      <% prospects.forEach(prospect=> { %>
+      <article>
+        <h2>
+          <a href="/prospects/<%= prospect._id %>">
+            <%= prospect.name %>
+          </a>
+        </h2>
+        <% const status=prospect.status || 'new' %>
+
+        <p>
+          <strong>Status:</strong>
+          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
+        </p>
+        <p>
+          <%= prospect.industry %>
+        </p>
+        <p>
+          <%= prospect.location %>
+        </p>
+
+        <% if (prospect.website) { %>
+        <a href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">
+          Visit website
+        </a>
+        <% } else { %>
+        <p>No website listed</p>
+        <% } %>
+      </article>
+      <% }) %>
+    </section>
+  </main>
 </body>
 
 </html>
