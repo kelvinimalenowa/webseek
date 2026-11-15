@@ -3,64 +3,147 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>WebSeek — Find your next client</title>
-  <link rel="stylesheet" href="/css/style.css">
-  <script defer src="/main.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | WebSeek</title>
+  <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 
-<body>
-  <aside>
-    <a class="brand" href="#dashboard"><span>↗</span> WebSeek<span class="dot">.</span></a>
+<body class="dashboard-page">
+  <a class="dashboard-skip-link" href="#dashboard-content">Skip to content</a>
+  <% const displayName = firstName.trim() || 'there' %>
 
-    <nav aria-label="Main navigation"><a href="#dashboard">◫ &nbsp; Dashboard</a>
-      <a href="/discover">⌕ &nbsp; Discover</a>
-      <a href="#pipeline">▥ &nbsp; Pipeline</a>
-      <a href="#tasks">✓ &nbsp; Tasks</a>
-      <a href="/prospects">Prospects</a>
-    </nav>
+  <div class="dashboard-shell">
+    <aside class="dashboard-sidebar">
+      <a class="dashboard-brand" href="/dashboard" aria-label="WebSeek dashboard">WebSeek</a>
 
-    <form action="/logout" method="POST">
-      <button type="submit">Log out</button>
-    </form>
-  </aside>
+      <nav class="dashboard-navigation" aria-label="Main navigation">
+        <a href="/dashboard" aria-current="page">
+          <svg class="dashboard-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          Dashboard
+        </a>
+        <a href="/discover">
+          <svg class="dashboard-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="7.5"></circle>
+            <path d="m16 16 5 5"></path>
+          </svg>
+          Discover
+        </a>
+        <a href="/prospects">
+          <svg class="dashboard-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 3h12v18l-6-4-6 4Z"></path>
+          </svg>
+          Prospects
+        </a>
+      </nav>
 
-  <main>
-    <header>
-    </header>
-
-    <section class="heading">
-      <div>
-        <h1>Welcome back, <%= firstName %>.</h1>
-        <p class="sub">Discover businesses, review their websites, and track your prospects.</p>
+      <div class="dashboard-account">
+        <span class="dashboard-avatar" aria-hidden="true"><%= firstName.trim().charAt(0).toUpperCase() || 'W' %></span>
+        <div class="dashboard-account-details">
+          <span class="dashboard-account-name"><%= firstName.trim() || 'Your account' %></span>
+          <form action="/logout" method="POST">
+            <button class="dashboard-logout" type="submit">Log out</button>
+          </form>
+        </div>
       </div>
-    </section>
+    </aside>
 
-    <section aria-labelledby="overview-heading">
-      <h2 id="overview-heading">Prospect overview</h2>
+    <main class="dashboard-content" id="dashboard-content" tabindex="-1">
+      <p class="dashboard-page-label">Dashboard</p>
 
-      <dl>
-        <dt>Total saved</dt>
-        <dd>
-          <a href="/prospects"><%= totalProspects %></a>
-        </dd>
+      <header class="dashboard-welcome">
+        <div>
+          <h1>Welcome back, <%= displayName %>.</h1>
+          <p>Here’s where your prospects stand.</p>
+        </div>
+        <a class="dashboard-primary-link" href="/discover">Find businesses <span aria-hidden="true">↗</span></a>
+      </header>
 
-        <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
-        <dt>
-          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
-        </dt>
-        <dd>
-          <a href="/prospects?status=<%= status %>">
-            <%= statusCounts[status] %>
+      <section aria-labelledby="overview-heading">
+        <h2 id="overview-heading" class="dashboard-sr-only">Prospect overview</h2>
+        <div class="dashboard-summary">
+          <% const stages = [
+            { key: 'new', label: 'New' },
+            { key: 'contacted', label: 'Contacted' },
+            { key: 'interested', label: 'Interested' }
+          ] %>
+          <% stages.forEach(stage => { %>
+          <a class="dashboard-summary-card" href="/prospects?status=<%= stage.key %>">
+            <span class="dashboard-summary-label"><%= stage.label %></span>
+            <span class="dashboard-summary-arrow" aria-hidden="true">↗</span>
+            <strong class="dashboard-summary-value"><%= statusCounts[stage.key] %></strong>
+            <span class="dashboard-summary-caption"><%= statusCounts[stage.key] === 1 ? 'prospect' : 'prospects' %></span>
           </a>
-        </dd>
-        <% }) %>
-      </dl>
-    </section>
+          <% }) %>
+        </div>
+      </section>
 
-    <footer>
-    </footer>
-  </main>
+      <section class="dashboard-recent" aria-labelledby="recent-heading">
+        <div class="dashboard-section-heading">
+          <h2 id="recent-heading">Recent prospects</h2>
+          <a class="dashboard-view-all" href="/prospects">View all <span aria-hidden="true">→</span></a>
+        </div>
+
+        <% if (recentProspects.length === 0) { %>
+        <div class="dashboard-empty-state">
+          <h3>Your next client starts here.</h3>
+          <p>Save a business from Discover to start building your prospect list.</p>
+          <a class="dashboard-primary-link" href="/discover">Find businesses <span aria-hidden="true">→</span></a>
+        </div>
+        <% } else { %>
+        <table class="dashboard-table" role="table">
+          <caption class="dashboard-sr-only">Your three most recently saved prospects</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Business</th>
+              <th scope="col" role="columnheader">Status</th>
+              <th scope="col" role="columnheader">Date saved</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <% recentProspects.forEach(prospect => { %>
+            <% const status = prospect.status || 'new' %>
+            <% const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
+            <% const hasSavedDate = savedDate && !Number.isNaN(savedDate.getTime()) %>
+            <tr role="row">
+              <td role="cell">
+                <a class="dashboard-business-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
+                <% if (prospect.industry || prospect.location) { %>
+                <p class="dashboard-business-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p>
+                <% } %>
+              </td>
+              <td role="cell">
+                <span class="dashboard-status"><%= status.charAt(0).toUpperCase() + status.slice(1) %></span>
+              </td>
+              <td class="dashboard-date" role="cell">
+                <span class="dashboard-mobile-label" aria-hidden="true">Saved </span>
+                <% if (hasSavedDate) { %>
+                <time datetime="<%= savedDate.toISOString() %>"><%= savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) %></time>
+                <% } else { %>
+                <span>Not recorded</span>
+                <% } %>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <% } %>
+      </section>
+
+      <footer class="dashboard-footer">
+        <a href="/prospects"><strong><%= totalProspects %></strong> saved <%= totalProspects === 1 ? 'prospect' : 'prospects' %></a>
+        <div>
+          <a href="/prospects?status=won">Won <strong><%= statusCounts.won %></strong></a>
+          <span aria-hidden="true">·</span>
+          <a href="/prospects?status=lost">Lost <strong><%= statusCounts.lost %></strong></a>
+        </div>
+      </footer>
+    </main>
+  </div>
 </body>
 
 </html>

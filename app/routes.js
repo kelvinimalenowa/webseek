@@ -119,7 +119,8 @@ module.exports = function (app) {
             const prospects = await Prospect.find({
                 user: req.session.userId
             })
-                .select('status')
+                .select('name industry location status createdAt')
+                .sort({ createdAt: -1, _id: -1 })
                 .lean()
 
             const statusCounts = {
@@ -141,7 +142,8 @@ module.exports = function (app) {
             res.render('dashboard', {
                 firstName: user.firstName,
                 totalProspects: prospects.length,
-                statusCounts: statusCounts
+                statusCounts: statusCounts,
+                recentProspects: prospects.slice(0, 3)
             })
 
         } catch (err) {

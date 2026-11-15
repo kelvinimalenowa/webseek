@@ -115,11 +115,11 @@
         <li>
           <strong>
             <%= finding.category==='seo' ? 'SEO' : 'Accessibility' %>:
-            <%= finding.title %>
+            <%- formatFindingText(finding.title) %>
           </strong>
 
           <p>
-            <%= finding.description %>
+            <%- formatFindingText(finding.description) %>
           </p>
         </li>
         <% }) %>
