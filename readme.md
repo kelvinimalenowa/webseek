@@ -1,78 +1,115 @@
-# WebSeek — Demo Day draft
+# 🔎 WebSeek
 
-A small prospecting workspace for freelance web developers. No framework, build step, authentication, database, or outreach automation.
+**Discover businesses. Find website opportunities. Connect with your next client.**
 
-## Run
+WebSeek is a full-stack prospecting application that helps freelance web developers discover businesses, review their websites, and organize potential clients in one place.
 
-Use Node.js 22.9+ (Node 24 recommended).
+Built with Node.js, Express, MongoDB, and EJS, WebSeek integrates SerpApi for business discovery and Google's PageSpeed Insights API to analyze website performance, SEO, and accessibility on mobile and desktop.
 
-```sh
-cd api
-npm install
-cp .env.example .env
-npm start
-```
+## 🔗 Live Application
 
-Open http://localhost:3000. The Express server serves `web/` and the API on the same origin. For a mock-only preview, open `web/index.html` directly; live features require the server.
+[Explore WebSeek](https://webseek.onrender.com/)
 
-## What works
+<!-- Add a Project Preview section here when a current screenshot is available. -->
 
-- Dashboard: counts derived from saved prospects and open tasks.
-- Discover: mock category filter or live Google Places search (or optional OpenStreetMap) by coordinates, category and 100–5,000 meter radius. Boston coordinates are prefilled; there is no city geocoder yet.
-- Business Details: website link, explicit mock scores, save to pipeline, optional live mobile PageSpeed analysis for live listings.
-- Pipeline: stage selectors and browser-local persistence, except Google Places content, which stays in session memory. Clear browser site storage to reset sample data.
-- Tasks: add and complete tasks for the current session.
+## Features
 
-Fictional initial businesses and invented scores are labeled. A missing website tag means only that the data source has no listed website. No automated prospect ranking is claimed. No real outreach is sent. External fonts are optional; system fonts provide a fallback.
+- **User Authentication:** Sign up, log in, and access your own saved prospects with persistent sessions.
+- **Business Discovery:** Search for businesses by location and industry using Google Maps results through SerpApi.
+- **Saved Prospects:** Save businesses to your personal prospect list and open their individual business pages.
+- **Website Analysis:** Analyze mobile and desktop performance, SEO, and accessibility with one request from the business page.
+- **Specific Findings:** Review SEO and accessibility issues, with links explaining how to address them.
+- **Visual Scores:** View animated score gauges with WebSeek's green, yellow, and red color bands.
+- **Prospect Stages:** Track businesses as New, Contacted, Interested, Won, or Lost, and filter your saved list by status.
+- **Client Notes:** Save research, observations, and proposal ideas for each business.
+- **Dashboard Overview:** View prospect counts by stage and your most recently saved businesses.
+- **Prospect Management:** Delete saved prospects, including their notes and analysis.
+- **Responsive Design:** Custom cream, purple, and pale blue interface with shared navigation across the workspace.
 
-## API proof of concept
+## Tech Stack
 
-Separate Node/Express code lives in `api/`; the frontend has no dependencies.
+### Frontend
 
-- `GET /api/health`
-- `GET /api/discover?lat=42.3601&lon=-71.0589&radius=1500&industry=cafe`
-- `POST /api/analyze` with JSON `{"url":"https://example.com"}`
+- HTML5
+- CSS3
+- JavaScript
+- EJS
+- SVG score gauges and CSS animations
 
-`BUSINESS_PROVIDER=google` is the default; set `GOOGLE_PLACES_API_KEY` in `api/.env`. Enable Places API (New) and billing in your Google Cloud project. Restrict the server key to Places API (New), add suitable server restrictions, and set quota alerts. Never paste keys into chat or frontend files. Restart after editing `.env`.
+### Backend
 
-The integration uses Nearby Search (New), a 20-result limit and an explicit field mask for IDs, names, addresses, websites, map links and attribution. Requesting website fields affects the billed SKU; check current Google pricing before live use. No live Google requests were made without your key.
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- bcrypt
+- express-session and connect-mongo
+- markdown-it
 
-Set `BUSINESS_PROVIDER=overpass` for the optional keyless provider; `OVERPASS_URL` configures its endpoint. Categories map to OSM restaurant/cafe amenities and hairdresser shops. OSM results are capped at 30 and require a name. Google Places maps salons to `hair_salon`. Live results show OpenStreetMap attribution; preserve it and review ODbL obligations when expanding storage or publishing.
+### APIs & Deployment
 
-PageSpeed uses Google's fixed HTTPS endpoint with mobile performance, accessibility and SEO categories. It returns Lighthouse lab scores, not a guarantee of user experience or commercial need. Empty category scores stay null. Requests time out; failures are shown without replacing them with mock results.
+- SerpApi — Google Maps business search
+- Google PageSpeed Insights API — Lighthouse website analysis
+- MongoDB Atlas
+- Render
 
-Set `PAGESPEED_API_KEY` in `api/.env` for your own enabled Google project and quota. It may work without a key for initial trials, subject to Google limits. The key is attached only by the server and never returned to the browser. `.env` files and dependencies are ignored by Git; `.env.example` contains no secrets. Do not log upstream request URLs containing keys. Restrict the key to PageSpeed Insights and suitable server restrictions; monitor quotas in Google Cloud. Rotate any accidentally exposed key.
+## Credits & Acknowledgments
 
-This server binds to loopback only. It has input validation, a shared 10-request/minute budget, one analysis at a time, request size limits and upstream timeouts. It never fetches submitted websites directly: it passes validated HTTPS URLs to PageSpeed. Hostname validation is a basic guard, not DNS or redirect validation. Before public deployment add authentication, per-user rate limits, caching, stronger abuse controls, deployment secrets and provider usage-policy review. Do not expose this development server publicly.
+- **[FreeFrontend](https://freefrontend.com/)** — The dashboard example shared during development inspired the sidebar and workspace layout, adapted to WebSeek's theme and functionality.
+- **[SerpApi](https://serpapi.com/)** — Used to retrieve business listings, addresses, categories, and available website links.
+- **[Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)** — Used to retrieve mobile and desktop Lighthouse scores and audit findings.
+- WebSeek is my Demo Day project, built step by step with automated assistance for portions of the application logic, EJS templates, and CSS.
 
-## Verify
+## How It Works
 
-```sh
-cd api
-npm test
-```
+1. **Create an account** and log in to your workspace.
+2. **Search Discover** by entering a location and an optional industry or business type.
+3. **Review business results** and save potential clients to your prospects list.
+4. **Open a saved business** to see its information and manage its stage.
+5. **Analyze its website** to retrieve mobile and desktop scores, along with specific SEO and accessibility findings.
+6. **Add client notes** to organize your research and prepare for outreach.
+7. **Track your progress** through the dashboard and status filters.
 
-Tests use stubbed upstream responses: validation, normalization, missing scores and provider errors. Live calls need internet access and available provider quota. Provider docs:
-- https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL
-- https://developers.google.com/speed/docs/insights/v5/get-started
+Analysis results are saved with the prospect. Scores describe the tested page and device conditions; they are not search-engine rankings. WebSeek's display colors use green for 80–100, yellow for 60–79, and red below 60.
 
-## Suggested next steps
+## Running Locally
 
-1. Walk mentors through Discover → Business Details → Save → Pipeline → Tasks using the mock data.
-2. Configure your Google key, try a small live search, then analyze one real website with a configured PageSpeed key.
-3. Validate Google coverage, request costs and usefulness with mentors.
-4. Add city search, durable prospect/task storage and notes after validating the core workflow.
+Use Node.js 24 and your own MongoDB Atlas database and API credentials.
 
-## Files
+1. Clone the repository and install dependencies:
 
-`web/index.html`, `web/style.css`, `web/app.js`: responsive vanilla frontend.
-`api/server.js`: local server and API routes.
-`api/providers.js`: discovery and analysis integration boundary.
-`api/.env.example`: server configuration template.
+   ```bash
+   git clone https://github.com/kelvinimalenowa/webseek.git
+   cd webseek
+   npm install
+   ```
 
-## Google data before launch
+2. Create a `.env` file in the project root with your own values:
 
-Google listing content is held only in session memory and excluded from browser-local persistence. Production CRM storage should retain place IDs and your own notes/stages, then retrieve permitted content as needed. The draft shows compact Google Maps text attribution and any returned third-party attribution; install the official logo asset for a full production layout. Before public release, provide your app’s public Terms and Privacy pages and review Google's policies for your account/region and intended prospecting use. No photos or reviews are requested.
+   ```dotenv
+   MONGO_URI=your-mongodb-connection-string
+   SESSION_SECRET=replace-with-a-long-random-secret
+   SERPAPI_API_KEY=your-serpapi-key
+   PAGESPEED_API_KEY=your-pagespeed-insights-key
+   ```
 
-- Nearby Search: https://developers.google.com/maps/documentation/places/web-service/nearby-search
-- Attribution and storage policies: https://developers.google.com/maps/documentation/places/web-service/policies
+   Allow your development machine to connect to your Atlas database. Keep `.env` out of Git; API keys are loaded on the server.
+
+3. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+4. Visit `http://localhost:3001` and create an account.
+
+Business search and website analysis require internet access and available API quota. Website analysis runs for both devices and may take up to 90 seconds.
+
+## Future Improvements
+
+- Add website screenshot previews to saved business pages.
+- Move stage management into the business information section.
+- Add follow-up tasks and reminders for outreach.
+- Allow users to dismiss businesses that are not a good fit.
+- Explore automatically analyzing websites when a prospect is saved.
+- Continue refining the interface and business detail layout.
