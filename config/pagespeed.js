@@ -32,9 +32,9 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
     }
 
     const data = await response.json()
-    const report = data.lighthouseResult
+    const report = data?.lighthouseResult
 
-    if (data.error || !report || report.runtimeError) {
+    if (data?.error || !report || typeof report !== 'object' || Array.isArray(report) || report.runtimeError) {
         throw new Error('PageSpeed could not complete the analysis.')
     }
 
@@ -54,12 +54,22 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
     }
 
     function getFindings(category) {
-        const references = report.categories?.[category]?.auditRefs || []
+        const references = report.categories?.[category]?.auditRefs
 
-        return references
-            .map(reference => report.audits?.[reference.id])
+        if (!Array.isArray(references)) {
+            return []
+        }
+
+        const auditIds = [...new Set(references
+            .filter(reference => reference && typeof reference.id === 'string')
+            .map(reference => reference.id))]
+
+        return auditIds
+            .map(id => report.audits?.[id])
             .filter(audit =>
                 audit &&
+                typeof audit.id === 'string' &&
+                typeof audit.title === 'string' &&
                 ['binary', 'numeric'].includes(audit.scoreDisplayMode) &&
                 typeof audit.score === 'number' &&
                 Number.isFinite(audit.score) &&
@@ -70,7 +80,7 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
                 id: audit.id,
                 category: category,
                 title: audit.title,
-                description: audit.description || ''
+                description: typeof audit.description === 'string' ? audit.description : ''
             }))
     }
 
