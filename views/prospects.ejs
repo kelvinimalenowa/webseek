@@ -1,81 +1,115 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Saved prospects | WebSeek</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 
-<body>
-  <main>
-    <nav aria-label="Page navigation">
-      <a href="/dashboard">Dashboard</a>
-      <a href="/discover">Discover</a>
-    </nav>
+<body class="app-page">
+  <a class="app-skip-link" href="#app-content">Skip to content</a>
 
-    <h1>Saved prospects</h1>
-    <p>Businesses you've saved for follow-up.</p>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { activePage: 'prospects' }) %>
 
-    <form action="/prospects" method="GET">
-      <label for="status-filter">Filter by status</label>
+    <main class="app-content" id="app-content" tabindex="-1">
+      <p class="app-page-label">Prospects</p>
 
-      <select id="status-filter" name="status">
-        <option value="" <%= selectedStatus === '' ? 'selected' : '' %>>
-          All prospects
-        </option>
+      <header class="app-page-heading">
+        <div>
+          <h1>Saved prospects</h1>
+          <p>Businesses you've saved for follow-up.</p>
+        </div>
+        <a class="app-primary-link" href="/discover">Find businesses <span aria-hidden="true">↗</span></a>
+      </header>
 
-        <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
-        <option value="<%= status %>" <%= selectedStatus === status ? 'selected' : '' %>>
-          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
-        </option>
-        <% }) %>
-      </select>
-
-      <button type="submit">Apply filter</button>
-    </form>
-
-    <section aria-label="Saved prospects">
-      <% if (prospects.length===0) { %>
-      <p>
-        <%= selectedStatus
-        ? 'No prospects match this status.'
-        : 'No saved prospects yet. Visit Discover to find businesses.' %>
-      </p>
-      <% } %>
-
-      <% prospects.forEach(prospect=> { %>
-      <article>
-        <h2>
-          <a href="/prospects/<%= prospect._id %>">
-            <%= prospect.name %>
-          </a>
-        </h2>
-        <% const status=prospect.status || 'new' %>
-
-        <p>
-          <strong>Status:</strong>
-          <%= status.charAt(0).toUpperCase() + status.slice(1) %>
-        </p>
-        <p>
-          <%= prospect.industry %>
-        </p>
-        <p>
-          <%= prospect.location %>
-        </p>
-
-        <% if (prospect.website) { %>
-        <a href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">
-          Visit website
-        </a>
-        <% } else { %>
-        <p>No website listed</p>
+      <form class="prospects-filter" action="/prospects" method="GET">
+        <div class="prospects-filter-field">
+          <label for="status-filter">Filter by status</label>
+          <select id="status-filter" name="status">
+            <option value="" <%= selectedStatus === '' ? 'selected' : '' %>>All prospects</option>
+            <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
+            <option value="<%= status %>" <%= selectedStatus === status ? 'selected' : '' %>>
+              <%= status.charAt(0).toUpperCase() + status.slice(1) %>
+            </option>
+            <% }) %>
+          </select>
+        </div>
+        <button class="app-primary-link" type="submit">Apply filter</button>
+        <% if (selectedStatus) { %>
+        <a class="prospects-clear-filter" href="/prospects">Clear filter</a>
         <% } %>
-      </article>
-      <% }) %>
-    </section>
-  </main>
+      </form>
+
+      <section class="app-panel" aria-labelledby="prospects-heading">
+        <div class="app-section-heading">
+          <h2 id="prospects-heading"><%= selectedStatus ? selectedStatus.charAt(0).toUpperCase() + selectedStatus.slice(1) + ' prospects' : 'All prospects' %></h2>
+          <p class="prospects-results-count"><%= prospects.length %> <%= prospects.length === 1 ? 'prospect' : 'prospects' %></p>
+        </div>
+
+        <% if (prospects.length === 0) { %>
+        <div class="app-empty-state">
+          <% if (selectedStatus) { %>
+          <h3>No prospects match this status.</h3>
+          <p>Choose another status or clear the filter to see all your saved prospects.</p>
+          <a class="app-primary-link" href="/prospects">View all prospects</a>
+          <% } else { %>
+          <h3>Your next client starts here.</h3>
+          <p>No saved prospects yet. Visit Discover to find businesses.</p>
+          <a class="app-primary-link" href="/discover">Find businesses <span aria-hidden="true">→</span></a>
+          <% } %>
+        </div>
+        <% } else { %>
+        <table class="app-table prospects-table" role="table">
+          <caption class="app-sr-only">Saved prospects matching the current status filter</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Business</th>
+              <th scope="col" role="columnheader">Status</th>
+              <th scope="col" role="columnheader">Date saved</th>
+              <th scope="col" role="columnheader">Website</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <% prospects.forEach(prospect => { %>
+            <% const status = prospect.status || 'new' %>
+            <% const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
+            <% const hasSavedDate = savedDate && !Number.isNaN(savedDate.getTime()) %>
+            <tr role="row">
+              <td role="cell">
+                <a class="app-business-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
+                <% if (prospect.industry || prospect.location) { %>
+                <p class="app-business-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p>
+                <% } %>
+              </td>
+              <td role="cell">
+                <span class="app-status"><%= status.charAt(0).toUpperCase() + status.slice(1) %></span>
+              </td>
+              <td class="app-date" role="cell">
+                <span class="app-mobile-label" aria-hidden="true">Saved </span>
+                <% if (hasSavedDate) { %>
+                <time datetime="<%= savedDate.toISOString() %>"><%= savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) %></time>
+                <% } else { %>
+                <span>Not recorded</span>
+                <% } %>
+              </td>
+              <td role="cell">
+                <% if (prospect.website) { %>
+                <a class="prospects-website" href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">Visit website <span aria-hidden="true">↗</span><span class="app-sr-only"> for <%= prospect.name %> (opens in a new tab)</span></a>
+                <% } else { %>
+                <span class="prospects-no-website">No website listed</span>
+                <% } %>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <% } %>
+      </section>
+    </main>
+  </div>
 </body>
 
 </html>

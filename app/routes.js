@@ -157,46 +157,58 @@ module.exports = function (app) {
             return res.redirect('/login')
         }
 
-        const location = typeof req.query.location === 'string'
-            ? req.query.location.trim()
-            : ''
+        try {
+            const user = await User.findById(req.session.userId)
+                .select('firstName')
 
-        const industry = typeof req.query.industry === 'string'
-            ? req.query.industry.trim()
-            : ''
-
-        const hasSearched = location !== ''
-
-        let businesses = []
-        let error = ''
-
-        if (hasSearched) {
-            try {
-                const places = await searchBusinesses(location, industry)
-
-                businesses = places.map(place => ({
-                    sourceId: typeof place.place_id === 'string' ? place.place_id : null,
-                    name: place.title || 'Unnamed business',
-                    industry: place.type || 'Category not listed',
-                    location: place.address || 'Address not listed',
-                    website: getWebsiteUrl(place.website)
-                }))
-
-                req.session.discoverResults = businesses
-            } catch (err) {
-                error = 'Business search could not be completed. Please try again.'
-                res.status(502)
+            if (!user) {
+                return res.redirect('/login')
             }
-        }
 
-        res.render('discover', {
-            businesses: businesses,
-            location: location,
-            industry: industry,
-            hasSearched: hasSearched,
-            error: error
-        })
+            const location = typeof req.query.location === 'string'
+                ? req.query.location.trim()
+                : ''
+
+            const industry = typeof req.query.industry === 'string'
+                ? req.query.industry.trim()
+                : ''
+
+            const hasSearched = location !== ''
+            let businesses = []
+            let error = ''
+
+            if (hasSearched) {
+                try {
+                    const places = await searchBusinesses(location, industry)
+
+                    businesses = places.map(place => ({
+                        sourceId: typeof place.place_id === 'string' ? place.place_id : null,
+                        name: place.title || 'Unnamed business',
+                        industry: place.type || 'Category not listed',
+                        location: place.address || 'Address not listed',
+                        website: getWebsiteUrl(place.website)
+                    }))
+
+                    req.session.discoverResults = businesses
+                } catch (err) {
+                    error = 'Business search could not be completed. Please try again.'
+                    res.status(502)
+                }
+            }
+
+            return res.render('discover', {
+                firstName: user.firstName,
+                businesses: businesses,
+                location: location,
+                industry: industry,
+                hasSearched: hasSearched,
+                error: error
+            })
+        } catch (err) {
+            return res.status(500).send('Unable to load Discover. Please try again.')
+        }
     })
+
 
     // loading and filtering saved prospects
     app.get('/prospects', async (req, res) => {
@@ -230,11 +242,23 @@ module.exports = function (app) {
         }
 
         try {
+            const user = await User.findById(req.session.userId)
+                .select('firstName')
+
+            if (!user) {
+                return res.redirect('/login')
+            }
+
             const prospects = await Prospect.find(filter)
                 .sort({ createdAt: -1 })
                 .lean()
 
+            prospects.forEach(prospect => {
+                prospect.website = getWebsiteUrl(prospect.website)
+            })
+
             res.render('prospects', {
+                firstName: user.firstName,
                 prospects: prospects,
                 selectedStatus: selectedStatus
             })
@@ -263,9 +287,17 @@ module.exports = function (app) {
                 return res.status(404).send('Prospect not found.')
             }
 
+            const user = await User.findById(req.session.userId)
+                .select('firstName')
+
+            if (!user) {
+                return res.redirect('/login')
+            }
+
             prospect.website = getWebsiteUrl(prospect.website)
 
             res.render('business', {
+                firstName: user.firstName,
                 prospect: prospect,
                 notesSaved: req.query.notesSaved === '1',
                 analysisError: req.query.analysisError === '1',

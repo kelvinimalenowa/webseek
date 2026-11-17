@@ -1,0 +1,39 @@
+<% const accountName = typeof firstName === 'string' ? firstName.trim() : '' %>
+<aside class="app-sidebar">
+  <a class="app-brand" href="/dashboard" aria-label="WebSeek dashboard">WebSeek</a>
+
+  <nav class="app-navigation" aria-label="Main navigation">
+    <a href="/dashboard" <% if (activePage === 'dashboard') { %>aria-current="page" <% } %>>
+      <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+      </svg>
+      Dashboard
+    </a>
+    <a href="/discover" <% if (activePage === 'discover') { %>aria-current="page" <% } %>>
+      <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="7.5"></circle>
+        <path d="m16 16 5 5"></path>
+      </svg>
+      Discover
+    </a>
+    <a href="/prospects" <% if (activePage === 'prospects') { %>aria-current="page" <% } %>>
+      <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6 3h12v18l-6-4-6 4Z"></path>
+      </svg>
+      Prospects
+    </a>
+  </nav>
+
+  <div class="app-account">
+    <span class="app-avatar" aria-hidden="true"><%= accountName.charAt(0).toUpperCase() || 'W' %></span>
+    <div class="app-account-details">
+      <span class="app-account-name"><%= accountName || 'Your account' %></span>
+      <form action="/logout" method="POST">
+        <button class="app-logout" type="submit">Log out</button>
+      </form>
+    </div>
+  </div>
+</aside>

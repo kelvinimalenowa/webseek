@@ -1,0 +1,303 @@
+/* Discover uses the shared palette, sidebar, and page heading in app.css. */
+.discover-content {
+    --discover-blue-ink: #32678b;
+}
+
+.discover-search {
+    padding: 24px;
+    border-top: 3px solid var(--app-blue);
+}
+
+.discover-search-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.discover-search-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: var(--app-blue);
+    color: var(--app-purple);
+}
+
+.discover-search-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.discover-content h2 {
+    color: var(--app-purple);
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.discover-search-heading p {
+    margin-top: 4px;
+    color: var(--app-muted);
+    font-size: 13px;
+}
+
+.discover-search-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+    align-items: end;
+    gap: 16px;
+}
+
+.discover-field {
+    min-width: 0;
+}
+
+.discover-field label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.discover-required {
+    color: var(--app-muted);
+    font-weight: 400;
+}
+
+.discover-field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--app-line);
+    border-radius: 7px;
+    background: var(--app-paper);
+    color: var(--app-text);
+    font: inherit;
+    font-size: 16px;
+}
+
+.discover-field input::placeholder {
+    color: var(--app-muted);
+    opacity: 1;
+}
+
+.discover-content button {
+    min-height: 46px;
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.discover-search-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.discover-search-footer p {
+    color: var(--app-muted);
+    font-size: 12px;
+}
+
+.discover-search-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: var(--app-purple);
+    font-size: 13px;
+}
+
+.discover-results {
+    margin-top: 30px;
+}
+
+.discover-results-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.discover-results-heading p {
+    margin-top: 4px;
+    color: var(--app-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.discover-result-count {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--app-tint);
+    color: var(--app-purple);
+    font-size: 13px;
+}
+
+.discover-businesses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.discover-business {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 22px;
+}
+
+.discover-business-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+}
+
+.discover-business-heading>div {
+    min-width: 0;
+}
+
+.discover-business-initial {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 9px;
+    background: var(--app-tint);
+    color: var(--app-purple);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.discover-business h3 {
+    color: var(--app-text);
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.discover-business .discover-industry {
+    margin-top: 4px;
+    color: var(--discover-blue-ink);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.discover-business .discover-location {
+    margin: 18px 0 22px;
+    color: var(--app-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.discover-business-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--app-line);
+}
+
+.discover-business-actions form {
+    margin: 0;
+    max-width: 100%;
+}
+
+.discover-website {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--app-purple);
+    font-size: 13px;
+}
+
+.discover-no-website,
+.discover-save-unavailable {
+    color: var(--app-muted);
+    font-size: 12px;
+}
+
+.discover-state {
+    padding: 34px 24px;
+}
+
+.discover-state h3 {
+    color: var(--app-purple);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.discover-state p {
+    max-width: 540px;
+    margin-top: 8px;
+    color: var(--app-muted);
+    font-size: 14px;
+}
+
+.discover-error {
+    border-left: 3px solid var(--app-purple);
+}
+
+@media (max-width: 1100px) {
+    .discover-search-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .discover-search-form button {
+        justify-self: start;
+    }
+}
+
+@media (max-width: 950px) {
+    .discover-businesses {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+
+    .discover-search,
+    .discover-business {
+        padding: 18px 14px;
+    }
+
+    .discover-search-heading {
+        align-items: flex-start;
+    }
+
+    .discover-search-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .discover-search-form button {
+        justify-self: stretch;
+    }
+
+    .discover-state {
+        padding: 26px 18px;
+    }
+}
+
+@media (pointer: coarse) {
+    .discover-search-footer a {
+        min-height: 44px;
+    }
+}
