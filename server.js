@@ -7,7 +7,7 @@ const app = express() //creating app
 const session = require('express-session')
 const { MongoStore } = require('connect-mongo')
 
-const PORT = 3001
+const PORT = process.env.PORT || 3001
 
 app.set('view engine', 'ejs') //rendering pages
 
