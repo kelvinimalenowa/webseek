@@ -60,28 +60,6 @@ async function changeStage(session, { prospectId, userId, from, to }) {
     return true
 }
 
-// Moves the legacy notes string into one "note" entry dated the day the
-// prospect was saved. Safe to repeat: a migrated prospect has no notes field.
-async function migrateProspectNotes(prospectId, userId) {
-    const prospect = await Prospect.findOne({ _id: prospectId, user: userId, notes: { $exists: true } })
-        .select('+notes createdAt').lean()
-    if (!prospect) return false
-    const text = typeof prospect.notes === 'string' ? prospect.notes.trim() : ''
-    const savedOn = prospect.createdAt ? new Date(prospect.createdAt) : new Date()
-    try {
-        await inTransaction(async session => {
-            if (text) await Activity.create([{ user: userId, prospect: prospectId, method: 'note', summary: text,
-                occurredOn: dates.today(Number.isFinite(savedOn.getTime()) ? savedOn : new Date()), importedFrom: 'notes' }], { session })
-            const result = await Prospect.updateOne({ _id: prospectId, user: userId, notes: { $exists: true } }, { $unset: { notes: 1 } }, { session })
-            if (!result.modifiedCount) throw new Conflict('Already migrated.')
-        })
-    } catch (error) {
-        if (error instanceof Conflict) return false
-        throw error
-    }
-    return Boolean(text)
-}
-
 async function ownedProspect(req, res) {
     if (!req.session.userId) { res.redirect('/login'); return null }
     if (!mongoose.isObjectIdOrHexString(req.params.id)) {
@@ -122,8 +100,6 @@ function businessView(req, options) {
 async function renderBusiness(req, res, options = {}) {
     if (!req.session.userId) return res.redirect('/login')
     if (!mongoose.isObjectIdOrHexString(req.params.id)) return res.status(404).send('Prospect not found.')
-    // Unmigrated notes are moved on first view. A failure leaves them intact.
-    try { await migrateProspectNotes(req.params.id, req.session.userId) } catch {}
     const prospect = await Prospect.findOne({ _id: req.params.id, user: req.session.userId })
         .select('+desktopAnalysis.screenshot +websiteAudit').lean()
     if (!prospect) return res.status(404).send('Prospect not found.')
@@ -198,7 +174,7 @@ async function renderBusiness(req, res, options = {}) {
             entryError: options.entryError || '',
             entryValues: options.entryValues || { method: 'note', occurredOn: currentDay, summary: '', followUpTitle: '', followUpDueOn: '', stage: '' },
             activityEdit, activityEditError: options.activityEditError || '', deleteError: options.deleteError || '',
-            taskEdit, taskEditError: options.taskEditError || '', taskError: options.taskError || '', taskErrorId: options.taskErrorId || ''
+            taskEdit, taskEditError: options.taskEditError || ''
         }
     })
 }
@@ -468,22 +444,6 @@ function registerRoutes(app, formatFindingText) {
         } catch { return res.status(500).send('Couldn\'t delete this entry. Try again.') }
     })
 
-    // Kept for old links and the no-JS path. The composer creates follow-ups now.
-    app.post('/prospects/:id/tasks', async (req, res) => {
-        try {
-            if (!await ownedProspect(req, res)) return
-            const values = taskValues(req.body)
-            const error = followUpValidation(values)
-            if (error) return await render(req, res, { status: 400, taskError: error, forceView: 'timeline' })
-            try {
-                await Task.create({ ...ownerFilter(req), ...values })
-            } catch {
-                return await render(req, res, { status: 500, taskError: 'Couldn\'t add this follow-up. Try again.', forceView: 'timeline' })
-            }
-            return res.redirect(303, timeline(req, { notice: 'saved' }))
-        } catch { return res.status(500).send('Couldn\'t add this follow-up. Try again.') }
-    })
-
     app.post('/prospects/:id/tasks/:taskId/edit', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
@@ -517,23 +477,6 @@ function registerRoutes(app, formatFindingText) {
             }
             return res.redirect(303, timeline(req, { show, notice: 'taskDeleted' }))
         } catch { return res.status(500).send('Couldn\'t delete this follow-up. Try again.') }
-    })
-
-    // Kept for existing links; the editor handles both title and date.
-    app.post('/prospects/:id/tasks/:taskId/reschedule', async (req, res) => {
-        try {
-            if (!await ownedProspect(req, res)) return
-            if (!mongoose.isObjectIdOrHexString(req.params.taskId)) return res.status(404).send('Follow-up not found.')
-            const filter = { ...ownerFilter(req), _id: req.params.taskId, completedAt: null }
-            if (!await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
-            const dueOn = text(req.body?.dueOn)
-            if (!dates.isCalendarDate(dueOn)) {
-                return await render(req, res, { status: 400, taskError: 'Choose a follow-up date.', taskErrorId: req.params.taskId, forceView: 'timeline' })
-            }
-            const task = await Task.findOneAndUpdate(filter, { $set: { dueOn } }, { returnDocument: 'after', runValidators: true })
-            if (!task) return res.status(404).send('Follow-up not found.')
-            return res.redirect(303, timeline(req, { notice: 'taskUpdated' }))
-        } catch { return res.status(500).send('Couldn\'t reschedule this follow-up. Try again.') }
     })
 
     for (const action of ['complete', 'reopen']) {
@@ -575,7 +518,4 @@ async function deleteProspect(prospectId, userId) {
     } finally { await session.endSession() }
 }
 
-module.exports = {
-    registerRoutes, renderBusiness, todayData, prospectsData, deleteProspect,
-    migrateProspectNotes, refreshLastContact, changeStage, inTransaction, buildFeed, STAGES
-}
+module.exports = { registerRoutes, renderBusiness, todayData, prospectsData, deleteProspect, STAGES }

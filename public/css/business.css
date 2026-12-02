@@ -249,29 +249,9 @@
 .business-device-gauges > div { min-width:0; }
 .business-device-gauges dt { text-align:center; font-size:.8125rem; color:var(--app-muted); overflow-wrap:anywhere; }
 .business-device-gauges dd { margin:7px 0 0; }
-.business-device-metrics { display:grid; gap:12px; margin:0; flex:1; min-width:0; }
-.business-device-metrics > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px 8px; }
-.business-device-metrics dt { font-size:.875rem; color:var(--app-muted); overflow-wrap:anywhere; }
-.business-device-metrics dd { margin:0; font-weight:650; font-size:.875rem; }
-.business-metric--green { color:#237449; }
-.business-metric--yellow { color:#805a10; }
-.business-metric--red { color:#a13c34; }
-.business-metric--unavailable { color:var(--app-muted); font-weight:400 !important; }
 .business-unavailable { display:grid; align-items:center; min-height:112px; color:var(--app-muted); font-size:.875rem; }
 .business-device .business-analyzed-date { margin:14px 0 0; color:var(--app-muted); font-size:.75rem; }
-.business-device--compact { padding:0; }
-.business-device--compact + .business-device--compact { border-left:1px solid var(--app-line); padding-left:16px; }
-.business-device--compact .business-device-content { display:grid; gap:12px; }
-.business-device--compact .business-device-gauges { grid-template-columns:minmax(0,1fr); width:90px; margin:0 auto; }
-.business-device--compact .business-device-gauges dt { font-size:.75rem; }
-.business-device--compact .business-device-metrics { gap:7px; }
-.business-device--compact .business-device-metrics > div { display:block; }
-.business-device--compact .business-device-metrics :is(dt,dd) { font-size:.8125rem; }
-.business-device--compact .business-unavailable { min-height:90px; }
-.business-device--compact h3 { text-align:center; font-size:.875rem; }
-.business-device--compact .business-analyzed-date { text-align:center; }
 .business-device .business-gauge-value strong { font-size:1.875rem; font-weight:650; }
-.business-device--compact .business-gauge-value strong { font-size:1.625rem; }
 .business-content .business-score-key { margin:12px 0 24px; color:var(--app-muted); font-size:.75rem; }
 .business-content .business-notice { margin:16px 0; padding:13px 16px; border-left:3px solid var(--app-primary); background:var(--business-notice); color:var(--app-text); font-size:.875rem; line-height:1.6; }
 .business-findings-dates { margin-top:10px !important; color:var(--app-muted); font-size:.8125rem; }
@@ -294,7 +274,7 @@
   .business-reports { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:520px) {
-  .business-panel, .business-device:not(.business-device--compact) { padding:18px 14px; }
+  .business-panel, .business-device { padding:18px 14px; }
   .business-device-gauges { gap:7px; }
 }
 

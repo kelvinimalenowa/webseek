@@ -19,4 +19,4 @@ function formatMoney(value) {
     return typeof value === 'number' && Number.isFinite(value) ? formatter.format(value) : ''
 }
 
-module.exports = { parseMoney, formatMoney, MAX_VALUE }
+module.exports = { parseMoney, formatMoney }

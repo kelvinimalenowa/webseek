@@ -77,8 +77,8 @@
               <div id="business-analysis-reports">
                 <h3 class="business-subheading" id="device-scores-heading">PageSpeed</h3>
                 <div class="business-reports">
-                  <%- include('partials/device-scores', { device:'Mobile', report:prospect.mobileAnalysis, compact:false, scoreId:'audit-mobile' }) %>
-                  <%- include('partials/device-scores', { device:'Desktop', report:prospect.desktopAnalysis, compact:false, scoreId:'audit-desktop' }) %>
+                  <%- include('partials/device-scores', { device:'Mobile', report:prospect.mobileAnalysis, scoreId:'audit-mobile' }) %>
+                  <%- include('partials/device-scores', { device:'Desktop', report:prospect.desktopAnalysis, scoreId:'audit-desktop' }) %>
                 </div>
                 <%- include('partials/website-audit') %>
                 <%- include('partials/lighthouse-findings') %>

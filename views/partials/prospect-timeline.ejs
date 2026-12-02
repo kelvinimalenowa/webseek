@@ -14,7 +14,6 @@
   <h2 class="app-sr-only" id="timeline-heading">Timeline</h2>
   <% if (crm.notice) { %><p class="crm-notice" role="status"><%= crm.notice %></p><% } %>
   <% if (crm.deleteError) { %><p class="crm-error" role="alert"><%= crm.deleteError %></p><% } %>
-  <% if (crm.taskError) { %><p class="crm-error" role="alert"><%= crm.taskError %></p><% } %>
 
   <% if (crm.draft) { const d = crm.draft %>
   <section class="draft" id="draft" aria-labelledby="draft-heading">

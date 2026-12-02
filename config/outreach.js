@@ -71,4 +71,4 @@ function mailtoHref({ to = '', subject = '', body = '' }) {
     return `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?${query}`
 }
 
-module.exports = { buildOutreachDraft, mailtoHref, firstSentence }
+module.exports = { buildOutreachDraft, mailtoHref }

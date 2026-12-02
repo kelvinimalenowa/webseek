@@ -55,7 +55,7 @@
 .audit-fact-list li:target { background: #e6f1ff; outline: 2px solid #3786cf; }
 .audit-fact-list strong { color: #235388; font-size: 12px; }
 .audit-fact-list p { margin: 6px 0 0; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.audit-technical-heading { margin: 25px 0 15px; color: var(--app-navy); font-size: 17px; }
+
 .business-content .audit-technical-note { margin: 0 0 20px; }
 .audit-notice { margin: 0 0 18px; }
 .audit-report .audit-recommendation { margin:0; font-size:.9375rem; line-height:1.65; overflow-wrap:anywhere; }

@@ -19,7 +19,7 @@ function fixture() {
     let counter = 1
     const db = {
         users: [{ _id: userA, firstName: 'Sample', lastName: 'Sender' }, { _id: userB, firstName: 'Private', lastName: 'User' }],
-        prospects: [{ _id: prospectA, user: userA, name: 'Sample <Bakery>', status: 'new', website: 'https://example.com', notes: '<research>', createdAt: new Date('2026-03-10T15:00:00Z'), mobileAnalysis: null, desktopAnalysis: null }, { _id: prospectB, user: userB, name: 'Private business' }],
+        prospects: [{ _id: prospectA, user: userA, name: 'Sample <Bakery>', status: 'new', website: 'https://example.com', createdAt: new Date('2026-03-10T15:00:00Z'), mobileAnalysis: null, desktopAnalysis: null }, { _id: prospectB, user: userB, name: 'Private business' }],
         activities: [], tasks: []
     }
     const equal = (a, b) => String(a) === String(b)
@@ -136,6 +136,8 @@ function fixture() {
 }
 
 const views = {views:[path.join(root,'views')]}
+// A note entry like the one the (now finished) notes migration created.
+const addImportedNote = f => f.models['./models/activity'].create({user:userA,prospect:prospectA,method:'note',summary:'<research>',occurredOn:'2026-03-10',importedFrom:'notes'})
 const entry = (values={}) => ({method:'email',occurredOn:dates.today(),summary:'Sent intro',...values})
 
 test('date-only values reject rollover dates and use Eastern calendar boundaries', () => {
@@ -163,26 +165,8 @@ test('models validate owners, methods, dates, and bounded content without connec
 })
 
 
-test('notes migrate into one note entry dated the day the prospect was saved, once', async () => {
-    const f=fixture()
-    assert.equal(await f.crm.migrateProspectNotes(prospectA,userA),true)
-    assert.equal(f.db.activities.length,1)
-    const note=f.db.activities[0]
-    assert.equal(note.method,'note');assert.equal(note.summary,'<research>');assert.equal(note.occurredOn,'2026-03-10');assert.equal(note.importedFrom,'notes')
-    assert(!('notes' in f.db.prospects[0]))
-    assert.equal(await f.crm.migrateProspectNotes(prospectA,userA),false);assert.equal(f.db.activities.length,1)
-    // Another user can't trigger a migration of someone else's prospect.
-    f.db.prospects[1].notes='Private';assert.equal(await f.crm.migrateProspectNotes(prospectB,userA),false);assert.equal(f.db.prospects[1].notes,'Private')
-    // Empty notes are cleared without creating an entry.
-    const g=fixture();g.db.prospects[0].notes='   ';assert.equal(await g.crm.migrateProspectNotes(prospectA,userA),false)
-    assert.equal(g.db.activities.length,0);assert(!('notes' in g.db.prospects[0]))
-    // A failed write leaves the notes in place.
-    const h=fixture();h.models['./models/prospect'].updateOne=async()=>{throw Error('write failed')}
-    await assert.rejects(()=>h.crm.migrateProspectNotes(prospectA,userA));assert.equal(h.db.prospects[0].notes,'<research>');assert.equal(h.db.activities.length,0)
-})
-
-test('viewing the page migrates notes and shows them in the feed', async () => {
-    const f=fixture()
+test('the page opens on Overview and shows imported notes in the feed', async () => {
+    const f=fixture();await addImportedNote(f)
     const response=await f.page()
     assert.equal(response.data.businessView,'overview')
     assert.equal((await f.page({editActivity:undefined,show:'40'})).data.businessView,'timeline')
@@ -208,7 +192,7 @@ test('stage changes log one entry, and a repeat submit logs none', async () => {
 })
 
 test('the composer saves an entry, follow-up and stage move together, or nothing', async () => {
-    const f=fixture();await f.crm.migrateProspectNotes(prospectA,userA)
+    const f=fixture();await addImportedNote(f)
     let response=await f.call('/prospects/:id/activities',f.req(entry({summary:'  Sent <proposal>  ',followUpTitle:'Call back',followUpDueOn:'2099-01-01',stage:'contacted',user:userB,prospect:prospectB})))
     assert.equal(response.redirect[0],303)
     const email=f.db.activities.find(a=>a.method==='email')
@@ -232,7 +216,7 @@ test('the composer saves an entry, follow-up and stage move together, or nothing
     assert.equal(f.db.activities.length,before.activities.length);assert.equal(f.db.prospects[0].status,'contacted')
 
     // Stale stage (changed in another tab) is reported, not silently applied.
-    const g=fixture();g.db.prospects[0].status='interested';delete g.db.prospects[0].notes
+    const g=fixture();g.db.prospects[0].status='interested'
     g.models['./models/prospect'].findOne=filter=>({lean:async()=>({...g.db.prospects[0],status:'new'}),select(){return this}})
     response=await g.call('/prospects/:id/activities',g.req(entry({stage:'contacted'})))
     assert.equal(response.code,409);assert.equal(g.db.activities.length,0);assert.equal(g.db.prospects[0].status,'interested')
@@ -280,7 +264,7 @@ test('stage entries can be deleted but not edited, and deleting keeps the stage'
 })
 
 test('the feed merges entries, completed follow-ups and the audit, newest first', async () => {
-    const f=fixture();await f.crm.migrateProspectNotes(prospectA,userA)
+    const f=fixture();await addImportedNote(f)
     f.db.prospects[0].websiteAudit={generatedAt:new Date('2026-06-01T16:00:00Z'),report:{version:2,summary:'Audit summary'}}
     await f.models['./models/activity'].create({user:userA,prospect:prospectA,method:'email',occurredOn:'2026-07-01',summary:'Pitched'})
     await f.models['./models/task'].create({user:userA,prospect:prospectA,title:'Done one',dueOn:'2026-08-01',completedAt:new Date('2026-08-02T15:00:00Z')})
@@ -297,7 +281,7 @@ test('the feed merges entries, completed follow-ups and the audit, newest first'
 })
 
 test('"Show older" grows the feed in steps of 20 and clamps bad values', async () => {
-    const f=fixture();await f.crm.migrateProspectNotes(prospectA,userA)
+    const f=fixture();await addImportedNote(f)
     for(let i=0;i<25;i++)await f.models['./models/activity'].create({user:userA,prospect:prospectA,method:'email',occurredOn:'2026-05-01',summary:`Entry ${i}`})
     let data=(await f.page()).data.crm
     assert.equal(data.feed.length,20);assert.equal(data.hasMore,true);assert.equal(data.nextShow,40)
@@ -308,7 +292,7 @@ test('"Show older" grows the feed in steps of 20 and clamps bad values', async (
 
 test('follow-ups: schedule, edit, complete, reopen and the Today view stay in sync', async () => {
     const f=fixture()
-    let response=await f.call('/prospects/:id/tasks',f.req({title:'Follow up',dueOn:'2026-01-01',completedAt:new Date(),user:userB}))
+    let response=await f.call('/prospects/:id/activities',f.req(entry({method:'note',summary:'Plan',followUpTitle:'Follow up',followUpDueOn:'2026-01-01',completedAt:new Date(),user:userB})))
     assert.equal(response.redirect[0],303)
     const task=f.db.tasks[0];assert.equal(task.completedAt,null);assert.equal(task.user,userA)
     let data=await f.crm.todayData(userA);assert.equal(data.due.length,1);assert.equal(data.due[0].title,'Follow up')
@@ -329,7 +313,7 @@ test('cross-user and cross-prospect mutations are rejected before writes', async
     const loggedOut=f.req(entry());delete loggedOut.session.userId
     const login=await f.call('/prospects/:id/activities',loggedOut);assert.equal(login.redirect[0],'/login')
     const task=await f.models['./models/task'].create({user:userB,prospect:prospectB,title:'Private',dueOn:dates.today()})
-    for(const action of ['complete','reopen','reschedule','edit','delete']) {
+    for(const action of ['complete','reopen','edit','delete']) {
         const request=f.req({title:'x',dueOn:dates.today()});request.params.taskId=task._id
         const response=await f.call(`/prospects/:id/tasks/:taskId/${action}`,request);assert.equal(response.code,404,action)
     }
@@ -355,8 +339,8 @@ test('prospect deletion removes scoped CRM records and rolls back if cleanup fai
     assert.equal(await success.crm.deleteProspect(prospectA,userA),true);assert.equal(success.db.tasks.length,0);assert(success.db.prospects.some(p=>p._id===prospectB))
 })
 
-test('the prospect page renders the rail and timeline, and escapes user text', async () => {
-    const f=fixture()
+test('the prospect page renders the summary and timeline, and escapes user text', async () => {
+    const f=fixture();await addImportedNote(f)
     f.db.prospects[0].contact={name:'<Maya>',role:'Owner',email:'maya@example.com',phone:'(617) 555-0123'}
     f.db.prospects[0].mobileAnalysis={performance:41,seo:88,accessibility:null}
     await f.call('/prospects/:id/activities',f.req(entry({summary:'<script>alert(1)</script>',followUpTitle:'<follow up>',followUpDueOn:dates.today(),stage:'contacted'})))
@@ -379,7 +363,7 @@ test('the prospect page renders the rail and timeline, and escapes user text', a
     const errorHtml=await ejs.renderFile(path.join(root,'views/business.ejs'),bad.data,views)
     assert(errorHtml.includes('Keep &lt;me&gt;'));assert(errorHtml.includes('id="composer-error"'))
     // Empty prospect still renders.
-    const empty=fixture();empty.db.prospects[0].notes='';const emptyRes=await empty.page()
+    const empty=fixture();const emptyRes=await empty.page()
     const emptyHtml=await ejs.renderFile(path.join(root,'views/business.ejs'),emptyRes.data,views)
     assert(emptyHtml.includes('Nothing logged yet.'));assert(emptyHtml.includes('Never'))
 })
@@ -538,7 +522,7 @@ test('estimated value: parsing, saving, clearing, and totals on the list and Tod
     for (const bad of ['abc','-5','2000000','1.234',['1'],{}]) assert(money.parseMoney(bad).error,JSON.stringify(bad))
     assert.equal(money.formatMoney(12500),'$12,500');assert.equal(money.formatMoney(null),'')
 
-    const f=fixture();f.db.prospects[0].notes=undefined
+    const f=fixture()
     let response=await f.call('/prospects/:id/value',f.req({estimatedValue:'$2,500',view:'timeline'}))
     assert.equal(response.redirect[0],303);assert.equal(response.redirect[1],`/prospects/${prospectA}?view=timeline#summary-value`);assert.equal(f.db.prospects[0].estimatedValue,2500)
     response=await f.call('/prospects/:id/value',f.req({estimatedValue:'lots',view:'audit'}))

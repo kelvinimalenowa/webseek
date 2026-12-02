@@ -30,6 +30,3 @@ const activitySchema = new mongoose.Schema({
 activitySchema.index({ user: 1, prospect: 1, occurredOn: -1, createdAt: -1 })
 
 module.exports = mongoose.model('Activity', activitySchema)
-module.exports.METHODS = METHODS
-module.exports.CONTACT_METHODS = CONTACT_METHODS
-module.exports.STAGES = STAGES

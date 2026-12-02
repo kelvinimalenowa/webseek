@@ -180,7 +180,6 @@
 .crm-edited { margin-top:4px; color:var(--app-muted); font-size:.75rem; }
 .feed-more { display:inline-flex; align-items:center; min-height:44px; color:var(--app-primary); font-size:.875rem; }
 
-
 /* Emphasis: one filled action, an anchored header, state-tinted next step,
    readable scores, and audit priorities as cards. */
 .summary-head { display:flex; align-items:center; gap:16px; }
