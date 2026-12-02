@@ -1,0 +1,18 @@
+<%
+  const isTask = kind === 'task'
+  const recordType = isTask ? 'follow-up' : 'activity'
+  const recordPath = `/prospects/${prospect._id}/${isTask ? 'tasks' : 'activities'}/${record._id}`
+  const editParam = isTask ? 'editTask' : 'editActivity'
+  const editorId = isTask ? 'task-editor' : 'activity-editor'
+  const recordLabel = String(isTask ? record.title : record.summary).replace(/\s+/g,' ').slice(0,80)
+%>
+<details class="crm-actions-menu" data-crm-menu>
+  <summary aria-label="Actions for <%= recordType %>: <%= recordLabel %>"><span aria-hidden="true">⋯</span></summary>
+  <div class="crm-actions-panel">
+    <a href="/prospects/<%= prospect._id %>?view=crm&amp;activityPage=<%= crm.activityPage %>&amp;<%= editParam %>=<%= record._id %>#<%= editorId %>">Edit <%= recordType %></a>
+    <% if (isTask) { %>
+    <form action="<%= recordPath %>/<%= record.completedAt ? 'reopen' : 'complete' %>" method="POST"><input type="hidden" name="activityPage" value="<%= crm.activityPage %>"><button type="submit"><%= record.completedAt ? 'Reopen follow-up' : 'Mark complete' %></button></form>
+    <% } %>
+    <form action="<%= recordPath %>/delete" method="POST" onsubmit="return confirm('<%= isTask ? 'Delete this follow-up? This cannot be undone.' : 'Delete this activity entry? This cannot be undone.' %>')"><input type="hidden" name="activityPage" value="<%= crm.activityPage %>"><button class="crm-menu-danger" type="submit">Delete <%= recordType %></button></form>
+  </div>
+</details>

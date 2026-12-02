@@ -59,16 +59,24 @@ async function renderBusiness(req, res, options = {}) {
         // date would move the record off the current timeline page.
         if (options.activityEditValues) activityEdit = { ...activityEdit, ...options.activityEditValues }
     }
+    const taskEditId = options.taskEditId ?? req.query.editTask
+    let taskEdit = null
+    if (taskEditId !== undefined) {
+        if (!mongoose.isObjectIdOrHexString(taskEditId)) return res.status(404).send('Follow-up not found.')
+        taskEdit = await Task.findOne({ ...filter, _id:taskEditId }).lean()
+        if (!taskEdit) return res.status(404).send('Follow-up not found.')
+        if (options.taskEditValues) taskEdit = { ...taskEdit, ...options.taskEditValues }
+    }
     // A normal visit starts on Overview. POST results and validation errors
     // return users to the page containing the relevant form, even without JS.
     const explicitView = ['overview', 'audit', 'crm'].includes(req.query.view)
     let businessView = explicitView ? req.query.view : 'overview'
     if (!explicitView) {
         if (req.query.contactSaved === '1' || req.query.notesSaved === '1' || req.query.activitySaved === '1' || req.query.activityUpdated === '1' || req.query.activityDeleted === '1' || editId !== undefined || req.query.taskSaved === '1' ||
-            req.query.taskUpdated === '1' || req.query.activityPage) businessView = 'crm'
+            req.query.taskUpdated === '1' || req.query.taskDeleted === '1' || taskEditId !== undefined || req.query.activityPage) businessView = 'crm'
         else if (req.query.auditNotice || req.query.auditError || req.query.analysisError === '1') businessView = 'audit'
     }
-    if (activityEdit || options.contactError || options.activityError || options.activityEditError || options.activityDeleteError || options.taskError) businessView = 'crm'
+    if (activityEdit || taskEdit || options.contactError || options.activityError || options.activityEditError || options.activityDeleteError || options.taskError || options.taskEditError || options.taskDeleteError) businessView = 'crm'
     const currentDay = dates.today()
     return res.status(options.status || 200).render('business', {
         firstName: user.firstName, prospect, businessView,
@@ -85,6 +93,8 @@ async function renderBusiness(req, res, options = {}) {
             activityError: options.activityError || '', taskError: options.taskError || '',
             activityEdit, activityEditError:options.activityEditError || '', activityDeleteError:options.activityDeleteError || '',
             activityUpdated:req.query.activityUpdated === '1', activityDeleted:req.query.activityDeleted === '1',
+            taskEdit, taskEditError:options.taskEditError || '', taskDeleteError:options.taskDeleteError || '',
+            taskDeleted:req.query.taskDeleted === '1',
             taskErrorId: options.taskErrorId || '',
             activityValues: options.activityValues || { method: 'email', occurredOn: currentDay, summary: '' },
             taskValues: options.taskValues || { title: '', dueOn: currentDay },
@@ -119,6 +129,12 @@ function registerRoutes(app, formatFindingText) {
         if (!METHODS.includes(values.method)) return 'Choose a contact method.'
         if (!dates.isCalendarDate(values.occurredOn) || values.occurredOn > dates.today()) return 'Choose a valid activity date, today or earlier.'
         if (!values.summary || values.summary.length > 2000) return 'Add a summary of 1–2,000 characters.'
+        return ''
+    }
+    const taskValues = body => ({title:text(body?.title),dueOn:text(body?.dueOn)})
+    const taskValidation = values => {
+        if (!values.title || values.title.length > 200) return 'Add a follow-up description of 1–200 characters.'
+        if (!dates.isCalendarDate(values.dueOn)) return 'Choose a valid follow-up date.'
         return ''
     }
 
@@ -194,10 +210,8 @@ function registerRoutes(app, formatFindingText) {
     app.post('/prospects/:id/tasks', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
-            const values = { title: text(req.body?.title), dueOn: text(req.body?.dueOn) }
-            let error = ''
-            if (!values.title || values.title.length > 200) error = 'Add a follow-up description of 1–200 characters.'
-            else if (!dates.isCalendarDate(values.dueOn)) error = 'Choose a valid follow-up date.'
+            const values = taskValues(req.body)
+            const error = taskValidation(values)
             if (error) return await render(req, res, { status: 400, taskError: error, taskValues: values })
             try {
                 await Task.create({ ...ownerFilter(req), ...values })
@@ -208,6 +222,42 @@ function registerRoutes(app, formatFindingText) {
         } catch { return res.status(500).send('Unable to schedule this follow-up. Please try again.') }
     })
 
+    app.post('/prospects/:id/tasks/:taskId/edit', async (req, res) => {
+        try {
+            if (!await ownedProspect(req,res)) return
+            if (!mongoose.isObjectIdOrHexString(req.params.taskId)) return res.status(404).send('Follow-up not found.')
+            const filter = { ...ownerFilter(req), _id:req.params.taskId }
+            if (!await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
+            const values = taskValues(req.body)
+            const page = String(requestedActivityPage(req.body?.activityPage))
+            const retry = (status,message) => render(req,res,{status,activityPage:page,taskEditId:req.params.taskId,
+                taskEditError:message,taskEditValues:values})
+            const error = taskValidation(values)
+            if (error) return await retry(400,error)
+            try {
+                const updated = await Task.findOneAndUpdate(filter,{$set:values},{returnDocument:'after',runValidators:true})
+                if (!updated) return res.status(404).send('Follow-up not found.')
+            } catch { return await retry(500,'Unable to update this follow-up. Please try again.') }
+            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&taskUpdated=1#follow-ups-heading`)
+        } catch { return res.status(500).send('Unable to update this follow-up. Please try again.') }
+    })
+
+    app.post('/prospects/:id/tasks/:taskId/delete', async (req, res) => {
+        try {
+            if (!await ownedProspect(req,res)) return
+            if (!mongoose.isObjectIdOrHexString(req.params.taskId)) return res.status(404).send('Follow-up not found.')
+            const page = String(requestedActivityPage(req.body?.activityPage))
+            try {
+                const removed = await Task.findOneAndDelete({ ...ownerFilter(req), _id:req.params.taskId })
+                if (!removed) return res.status(404).send('Follow-up not found.')
+            } catch {
+                return await render(req,res,{status:500,activityPage:page,taskDeleteError:'Unable to delete this follow-up. Please try again.'})
+            }
+            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&taskDeleted=1#follow-ups-heading`)
+        } catch { return res.status(500).send('Unable to delete this follow-up. Please try again.') }
+    })
+
+    // Kept for existing links; the new editor handles both title and date.
     app.post('/prospects/:id/tasks/:taskId/reschedule', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
@@ -239,7 +289,7 @@ function registerRoutes(app, formatFindingText) {
                 if (!task && !await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
                 const destination = req.body?.returnTo === 'dashboard'
                     ? '/dashboard#follow-ups-heading'
-                    : `/prospects/${req.params.id}?taskUpdated=1#follow-ups-heading`
+                    : `/prospects/${req.params.id}?view=crm&activityPage=${requestedActivityPage(req.body?.activityPage)}&taskUpdated=1#follow-ups-heading`
                 return res.redirect(303, destination)
             } catch { return res.status(500).send('Unable to update this follow-up. Please try again.') }
         })

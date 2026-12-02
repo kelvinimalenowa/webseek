@@ -1,10 +1,24 @@
-<div class="crm-sections">
+<div class="crm-sections" id="crm-record-actions">
   <section class="app-panel crm-section" aria-labelledby="follow-ups-heading">
     <header class="crm-section-heading"><div><h2 id="follow-ups-heading">Follow-ups</h2><p>Plan the next action for this business.</p></div><span class="crm-count"><%= crm.openCount %> open</span></header>
     <% if (crm.taskSaved) { %><p class="crm-notice" role="status">Follow-up scheduled.</p><% } %>
     <% if (crm.taskUpdated) { %><p class="crm-notice" role="status">Follow-up updated.</p><% } %>
+    <% if (crm.taskDeleted) { %><p class="crm-notice" role="status">Follow-up deleted.</p><% } %>
+    <% if (crm.taskDeleteError) { %><p class="crm-error" role="alert"><%= crm.taskDeleteError %></p><% } %>
     <% if (crm.taskError) { %><p class="crm-error" role="alert"><%= crm.taskError %></p><% } %>
-    <details class="crm-composer" id="follow-up-composer" <%= (crm.taskError && !crm.taskErrorId) || crm.openCount === 0 ? 'open' : '' %>>
+    <% if (crm.taskEdit) { %>
+    <section class="crm-task-editor" id="task-editor" aria-labelledby="task-editor-heading">
+      <h3 id="task-editor-heading">Edit follow-up</h3>
+      <% if (crm.taskEditError) { %><p class="crm-error" id="task-edit-error" role="alert"><%= crm.taskEditError %></p><% } %>
+      <form class="crm-form" action="/prospects/<%= prospect._id %>/tasks/<%= crm.taskEdit._id %>/edit" method="POST" <%- crm.taskEditError ? 'aria-describedby="task-edit-error"' : '' %>>
+        <input type="hidden" name="activityPage" value="<%= crm.activityPage %>">
+        <div><label for="edit-task-title">What needs to happen?</label><input id="edit-task-title" name="title" type="text" maxlength="200" value="<%= crm.taskEdit.title %>" required></div>
+        <div><label for="edit-task-due">Due date</label><input id="edit-task-due" name="dueOn" type="date" value="<%= crm.taskEdit.dueOn %>" required></div>
+        <div class="crm-edit-actions"><button class="app-primary-link" type="submit">Save changes</button><a class="crm-secondary-button" href="/prospects/<%= prospect._id %>?view=crm&amp;activityPage=<%= crm.activityPage %>#follow-ups-heading">Cancel</a></div>
+      </form>
+    </section>
+    <% } %>
+    <details class="crm-composer" id="follow-up-composer" <%= (crm.taskError && !crm.taskErrorId) || (!crm.taskEdit && crm.openCount === 0) ? 'open' : '' %>>
       <summary>Schedule a follow-up</summary>
       <form class="crm-form" action="/prospects/<%= prospect._id %>/tasks" method="POST">
         <div><label for="task-title">What needs to happen?</label><input id="task-title" name="title" type="text" maxlength="200" value="<%= crm.taskValues.title %>" placeholder="Follow up about the website proposal" required></div>
@@ -17,19 +31,9 @@
       <% crm.openTasks.forEach(task => { %>
       <% const state = crm.dueState(task.dueOn) %>
       <li>
-        <div class="crm-row-heading"><strong><%= task.title %></strong><span class="crm-due-badge" data-due="<%= state %>"><%= state === 'overdue' ? 'Overdue' : state === 'today' ? 'Due today' : 'Upcoming' %></span></div>
+        <div class="crm-record-heading"><div class="crm-record-info"><strong><%= task.title %></strong><span class="crm-due-badge" data-due="<%= state %>"><%= state === 'overdue' ? 'Overdue' : state === 'today' ? 'Due today' : 'Upcoming' %></span></div><%- include('crm-record-actions', {kind:'task',record:task}) %></div>
         <p class="crm-task-date">Due <time datetime="<%= task.dueOn %>"><%= crm.formatDate(task.dueOn) %></time></p>
-        <div class="crm-task-actions">
-          <form action="/prospects/<%= prospect._id %>/tasks/<%= task._id %>/complete" method="POST"><button class="crm-secondary-button" type="submit">Mark complete</button></form>
-          <details class="crm-reschedule" <%= crm.taskErrorId === String(task._id) ? 'open' : '' %>>
-            <summary>Reschedule</summary>
-            <form class="crm-reschedule-form" action="/prospects/<%= prospect._id %>/tasks/<%= task._id %>/reschedule" method="POST">
-              <label for="reschedule-<%= task._id %>">New due date</label>
-              <input id="reschedule-<%= task._id %>" name="dueOn" type="date" value="<%= task.dueOn %>" required>
-              <button class="crm-secondary-button" type="submit">Save date</button>
-            </form>
-          </details>
-        </div>
+
       </li>
       <% }) %>
     </ul>
@@ -37,8 +41,7 @@
     <details class="crm-completed"><summary>Recently completed · <%= crm.completedTasks.length %> most recent</summary>
       <ul class="crm-task-list">
         <% crm.completedTasks.forEach(task => { %>
-        <li><strong><%= task.title %></strong><p class="crm-task-date">Completed <%= new Date(task.completedAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' }) %></p>
-          <form action="/prospects/<%= prospect._id %>/tasks/<%= task._id %>/reopen" method="POST"><button class="crm-secondary-button" type="submit">Reopen follow-up</button></form>
+        <li><div class="crm-record-heading"><div class="crm-record-info"><strong><%= task.title %></strong></div><%- include('crm-record-actions', {kind:'task',record:task}) %></div><p class="crm-task-date">Completed <%= new Date(task.completedAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' }) %></p>
         </li>
         <% }) %>
       </ul>
@@ -95,17 +98,14 @@
     <ol class="crm-timeline">
       <% crm.activities.forEach(activity => { %>
       <li>
-        <div class="crm-row-heading"><strong><%= activity.method.charAt(0).toUpperCase() + activity.method.slice(1) %></strong><time datetime="<%= activity.occurredOn %>"><%= crm.formatDate(activity.occurredOn) %></time></div>
+        <div class="crm-record-heading"><div class="crm-row-heading"><strong><%= activity.method.charAt(0).toUpperCase() + activity.method.slice(1) %></strong><time datetime="<%= activity.occurredOn %>"><%= crm.formatDate(activity.occurredOn) %></time></div><%- include('crm-record-actions', {kind:'activity',record:activity}) %></div>
         <p class="crm-entry-text"><%= activity.summary %></p>
         <%
           const created = activity.createdAt ? new Date(activity.createdAt) : null
           const updated = activity.updatedAt ? new Date(activity.updatedAt) : null
         %>
         <% if (created && updated && Number.isFinite(updated.getTime()) && updated > created) { %><p class="crm-edited">Edited <time datetime="<%= updated.toISOString() %>"><%= updated.toLocaleString('en-US',{timeZone:'America/New_York'}) %> ET</time></p><% } %>
-        <div class="crm-entry-actions">
-          <a class="crm-secondary-button" href="/prospects/<%= prospect._id %>?view=crm&amp;activityPage=<%= crm.activityPage %>&amp;editActivity=<%= activity._id %>#activity-editor">Edit</a>
-          <form action="/prospects/<%= prospect._id %>/activities/<%= activity._id %>/delete" method="POST" onsubmit="return confirm('Delete this activity entry? This cannot be undone.')"><input type="hidden" name="activityPage" value="<%= crm.activityPage %>"><button class="crm-secondary-button crm-danger-button" type="submit">Delete</button></form>
-        </div>
+
       </li>
       <% }) %>
     </ol>

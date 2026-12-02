@@ -51,6 +51,7 @@
         if (url.searchParams.get('activityPage') !== current.searchParams.get('activityPage')) return
         // Opening/cancelling an editor needs a fresh, ownership-checked record.
         if (url.searchParams.get('editActivity') !== current.searchParams.get('editActivity')) return
+        if (url.searchParams.get('editTask') !== current.searchParams.get('editTask')) return
         const target = hashTarget(url)
         const targetPanel = target?.closest('[data-business-panel]')
         const view = targetPanel?.dataset.businessPanel || url.searchParams.get('view')
@@ -60,7 +61,7 @@
         url.searchParams.set('view', view)
         // Notices describe a completed POST; manual navigation clears them from
         // future refresh URLs, without modifying any saved data.
-        for (const key of ['auditNotice','auditError','analysisError','notesSaved','contactSaved','activitySaved','activityUpdated','activityDeleted','taskSaved','taskUpdated']) url.searchParams.delete(key)
+        for (const key of ['auditNotice','auditError','analysisError','notesSaved','contactSaved','activitySaved','activityUpdated','activityDeleted','taskSaved','taskUpdated','taskDeleted']) url.searchParams.delete(key)
         if (url.href !== current.href) window.history.pushState(null, '', url.href)
         if (targetPanel) reveal(target)
         else root.querySelector('.app-workspace-header').scrollIntoView({ block: 'start' })
@@ -80,6 +81,33 @@
     window.addEventListener('hashchange', applyLocation)
     window.addEventListener('pageshow', applyLocation)
     applyLocation()
+})();
+
+// Native details menus work without JS; these enhancements close other menus,
+// dismiss on outside click/focus, and return focus to the opener on Escape.
+;(() => {
+    const root = document.getElementById('crm-record-actions')
+    if (!root) return
+    const menus = [...root.querySelectorAll('[data-crm-menu]')]
+    for (const menu of menus) {
+        menu.addEventListener('toggle', () => {
+            if (!menu.open) return
+            for (const other of menus) if (other !== menu) other.open = false
+        })
+    }
+    const dismissOutside = event => {
+        for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false
+    }
+    document.addEventListener('click', dismissOutside)
+    document.addEventListener('focusin', dismissOutside)
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return
+        const menu = menus.find(item => item.open)
+        if (!menu) return
+        event.preventDefault()
+        menu.open = false
+        menu.querySelector('summary').focus()
+    })
 })();
 
 // Enhance the normal POST form; the server still runs and saves the analysis.
