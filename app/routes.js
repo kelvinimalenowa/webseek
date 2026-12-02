@@ -252,58 +252,23 @@ module.exports = function (app) {
             return res.redirect('/login')
         }
 
-        const selectedStatus = typeof req.query.status === 'string'
-            ? req.query.status
-            : ''
-
-        const allowedStatuses = [
-            'new', 'contacted', 'interested', 'won', 'lost'
-        ]
-
-        if (selectedStatus && !allowedStatuses.includes(selectedStatus)) {
-            return res.status(400).send('Choose a valid prospect status.')
-        }
-
-        const filter = {
-            user: req.session.userId
-        }
-
-        if (selectedStatus === 'new') {
-            filter.$or = [
-                { status: 'new' },
-                { status: { $exists: false } }
-            ]
-        } else if (selectedStatus) {
-            filter.status = selectedStatus
+        const selectedStage = typeof req.query.status === 'string' ? req.query.status : ''
+        if (selectedStage && !crm.STAGES.includes(selectedStage)) {
+            return res.status(400).send('Choose a valid stage.')
         }
 
         try {
-            const user = await User.findById(req.session.userId)
-                .select('firstName')
-
+            const user = await User.findById(req.session.userId).select('firstName')
             if (!user) {
                 return res.redirect('/login')
             }
-
-            const prospects = await Prospect.find(filter)
-                .sort({ createdAt: -1 })
-                .lean()
-
-            prospects.forEach(prospect => {
-                prospect.website = getWebsiteUrl(prospect.website)
-            })
-
-            res.render('prospects', {
-                firstName: user.firstName,
-                prospects: prospects,
-                selectedStatus: selectedStatus
-            })
+            const list = await crm.prospectsData(req.session.userId, selectedStage)
+            return res.render('prospects', { firstName: user.firstName, list })
         } catch (err) {
             return res.status(500).send('Unable to load your prospects.')
         }
     })
 
-    // Business information, analysis, activities, and follow-ups.
     app.get('/prospects/:id', async (req, res) => {
         try {
             return await crm.renderBusiness(req, res, { formatFindingText })

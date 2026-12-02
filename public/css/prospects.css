@@ -1,0 +1,51 @@
+/* Prospects list. Neutrals plus --app-primary; red and amber only for due states. */
+.prospects-content .app-workspace-title-row h1 { color:var(--app-text); }
+.prospects-content .app-workspace-tabs a > span { color:var(--app-muted); }
+
+.pipeline { width:100%; border-collapse:separate; border-spacing:0; border-radius:var(--app-radius); background:var(--app-paper); box-shadow:var(--app-shadow-soft); font-size:.875rem; font-variant-numeric:tabular-nums; }
+.pipeline th { padding:10px 16px; border-bottom:1px solid var(--app-line); color:var(--app-muted); font-size:.75rem; font-weight:600; text-align:left; white-space:nowrap; }
+.pipeline td { padding:12px 16px; border-bottom:1px solid var(--app-line); vertical-align:middle; }
+.pipeline tbody tr:last-child td { border-bottom:0; }
+.pipeline tbody tr:hover td { background:var(--app-tint); }
+.pipeline tbody tr:last-child td:first-child { border-bottom-left-radius:var(--app-radius); }
+.pipeline tbody tr:last-child td:last-child { border-bottom-right-radius:var(--app-radius); }
+.pipeline .pipeline-num { text-align:right; }
+
+/* prospects.js makes the whole row open the prospect; the name link works without it. */
+.pipeline tbody tr[data-href] { cursor:pointer; }
+.pipeline-name { color:var(--app-text); font-size:.9375rem; font-weight:600; text-decoration:none; overflow-wrap:anywhere; }
+.pipeline-name:hover { color:var(--app-primary); text-decoration:underline; }
+.pipeline-meta { margin-top:2px; color:var(--app-muted); font-size:.8125rem; }
+.pipeline-muted { color:var(--app-muted); }
+
+.pipeline-stage { display:inline-flex; align-items:center; gap:10px; font-weight:500; white-space:nowrap; }
+.pipeline-dots { display:inline-grid; grid-template-columns:repeat(4, 8px); gap:3px; }
+.pipeline-dots span { height:8px; border-radius:50%; background:var(--app-line); }
+.pipeline-dots span[data-done] { background:var(--app-primary); }
+.pipeline-dots[data-lost="true"] span { background:var(--app-line); }
+
+.pipeline-next { display:block; font-weight:500; overflow-wrap:anywhere; }
+.pipeline-due { display:block; margin-top:2px; color:var(--app-muted); font-size:.8125rem; }
+.pipeline-due[data-due="overdue"] { color:var(--app-danger); font-weight:600; }
+.pipeline-due[data-due="today"] { color:var(--app-warning); font-weight:600; }
+
+.pipeline-score { display:inline-grid; justify-items:end; gap:4px; font-size:.9375rem; font-weight:650; }
+.pipeline-meter { display:block; width:36px; height:4px; border-radius:2px; background:linear-gradient(90deg, var(--app-primary) var(--fill), var(--app-line) var(--fill)); }
+
+.pipeline-empty { display:grid; gap:12px; justify-items:start; padding:28px; border-radius:var(--app-radius); background:var(--app-paper); box-shadow:var(--app-shadow-soft); color:var(--app-muted); }
+.pipeline-link { color:var(--app-primary); }
+
+/* Narrow screens: each row becomes a card. */
+@media (max-width: 760px) {
+  .pipeline, .pipeline tbody, .pipeline tr, .pipeline td { display:block; }
+  .pipeline { background:none; box-shadow:none; }
+  .pipeline thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .pipeline tbody { display:grid; gap:12px; }
+  .pipeline tbody tr { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; padding:14px 16px; border-radius:var(--app-radius); background:var(--app-paper); box-shadow:var(--app-shadow-soft); }
+  .pipeline tbody tr:hover td { background:none; }
+  .pipeline td { padding:0; border:0; }
+  .pipeline td:first-child { grid-column:1 / -1; }
+  .pipeline td:not(:first-child)::before { content:attr(data-label); display:block; margin-bottom:2px; color:var(--app-muted); font-size:.75rem; font-weight:600; }
+  .pipeline .pipeline-num { text-align:left; }
+  .pipeline-score { justify-items:start; }
+}

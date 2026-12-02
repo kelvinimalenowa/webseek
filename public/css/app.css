@@ -679,101 +679,6 @@
     }
 }
 
-/* Prospects: status filter and saved business list */
-.prospects-filter {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 26px;
-}
-
-.prospects-filter-field {
-    flex: 0 1 240px;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.prospects-filter label {
-    display: block;
-    margin-bottom: 7px;
-    color: var(--app-text);
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.prospects-filter select {
-    width: 100%;
-    min-height: 44px;
-    padding: 9px 12px;
-    border: 1px solid var(--app-line);
-    border-radius: 7px;
-    background: var(--app-paper);
-    color: var(--app-text);
-    font: inherit;
-    font-size: 16px;
-}
-
-.prospects-filter button {
-    border: 0;
-    font-family: inherit;
-    cursor: pointer;
-}
-
-.prospects-clear-filter {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--app-navy);
-    font-size: 13px;
-}
-
-.prospects-results-count,
-.prospects-no-website {
-    color: var(--app-muted);
-    font-size: 13px;
-}
-
-.prospects-table th:first-child {
-    width: 45%;
-}
-
-.prospects-table th:nth-child(2) {
-    width: 18%;
-}
-
-.prospects-table th:nth-child(3) {
-    width: 19%;
-}
-
-.prospects-table th:nth-child(4) {
-    width: 18%;
-}
-
-.prospects-website {
-    display: inline-block;
-    color: var(--app-navy);
-    font-size: 13px;
-}
-
-@media (max-width: 520px) {
-    .prospects-filter-field {
-        flex-basis: 100%;
-    }
-
-    .prospects-table td:last-child {
-        grid-column: 1 / -1;
-    }
-}
-
-@media (pointer: coarse) {
-    .prospects-website {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-    }
-}
-
 /* Dashboard status accents: color and a distinct icon for each stage. */
 .app-summary-card--new {
     --summary-accent: #32678b;
@@ -1240,17 +1145,6 @@
 .app-stage-mark { width: 8px; height: 8px; border-radius: 50%; background: var(--stage-accent); }
 .app-workspace-body { min-width: 0; padding: 28px 28px 32px; }
 .app-workspace-body :is(h2, h3) { scroll-margin-top: 24px; }
-.prospects-list-panel { border-top: 3px solid #4599f5; }
-.prospects-list-panel .app-section-heading { padding: 22px 20px; }
-.prospects-content .app-table th { background: #e7eef8; }
-.prospects-content .app-business-name { font-size: 0.9375rem; }
-.prospects-content .prospects-no-website {
-    display: inline-block;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: var(--stage-interested-tint);
-    color: var(--stage-interested-ink);
-}
 @media (max-width: 800px) {
     .app-content.app-workspace { margin-left: 0; border-radius: 0; }
     .app-workspace-header { padding: 24px 22px 0; }

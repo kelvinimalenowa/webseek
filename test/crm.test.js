@@ -395,7 +395,8 @@ test('the main routes pass the CRM data alongside the existing dashboard locals'
     const followups = {tasks:[],overdue:0,dueToday:0,upcoming:0,total:0}
     const crm = {
         registerRoutes:()=>{}, dashboardData:async user=>{assert.equal(user,userA);return followups},
-        renderBusiness:async(req,res)=>res.send('business helper'), deleteProspect:async()=>true
+        renderBusiness:async(req,res)=>res.send('business helper'), deleteProspect:async()=>true,
+        STAGES:['new','contacted','interested','won','lost'], prospectsData:async(user,stage)=>({user,stage})
     }
     class Markdown { disable(){return this} renderInline(value){return value} }
     const User = {findById:()=>({select:async()=>({firstName:'Sample'})})}
@@ -409,5 +410,37 @@ test('the main routes pass the CRM data alongside the existing dashboard locals'
     await handlers['GET /dashboard']({session:{userId:userA},query:{view:'closed'}},response={render(name,data){this.name=name;this.data=data},status(code){this.code=code;return this},send(message){this.message=message},redirect(...args){this.redirected=args}})
     assert.equal(response.name,'dashboard');assert.equal(response.data.followups,followups);assert.equal(response.data.dashboardView,'closed');assert.equal(response.data.pipelineGroups.new.length,1)
     await handlers['GET /prospects/:id']({session:{userId:userA},params:{id:prospectA}},response);assert.equal(response.message,'business helper')
+    await handlers['GET /prospects']({session:{userId:userA},query:{status:'won'}},response)
+    assert.equal(response.name,'prospects');assert.equal(response.data.list.user,userA);assert.equal(response.data.list.stage,'won')
+    await handlers['GET /prospects']({session:{userId:userA},query:{status:'bogus'}},response);assert.equal(response.code,400)
 })
 var response
+
+test('the prospects list sorts by next step, counts stages and stays user-scoped', async () => {
+    const f=fixture()
+    const P=f.models['./models/prospect'], T=f.models['./models/task']
+    const c=await P.create({user:userA,name:'Cafe',status:'contacted',lastContactOn:'2026-11-01',mobileAnalysis:{performance:62.4}})
+    const d=await P.create({user:userA,name:'Deli',status:'lost'})
+    await T.create({user:userA,prospect:c._id,title:'Later',dueOn:'2099-02-01'})
+    await T.create({user:userA,prospect:c._id,title:'Sooner',dueOn:'2099-01-01'})
+    await T.create({user:userA,prospect:prospectA,title:'Overdue one',dueOn:'2020-01-01'})
+    await T.create({user:userA,prospect:d._id,title:'Done',dueOn:'2000-01-01',completedAt:new Date()})
+    await T.create({user:userB,prospect:prospectB,title:'Private',dueOn:'2000-01-01'})
+    let list=await f.crm.prospectsData(userA)
+    assert.deepEqual(Array.from(list.prospects,p=>p.name),['Sample <Bakery>','Cafe','Deli'])
+    assert.equal(list.prospects[0].nextTask.title,'Overdue one');assert.equal(list.prospects[1].nextTask.title,'Sooner');assert.equal(list.prospects[2].nextTask,null)
+    assert.equal(list.total,3);assert.equal(list.counts.new,1);assert.equal(list.counts.contacted,1);assert.equal(list.counts.lost,1)
+    assert.equal(typeof list.prospects[1].daysSinceContact,'number')
+    list=await f.crm.prospectsData(userA,'contacted')
+    assert.deepEqual(Array.from(list.prospects,p=>p.name),['Cafe']);assert.equal(list.total,3)
+    // Legacy prospects without a status count as New.
+    delete f.db.prospects[0].status
+    assert.deepEqual(Array.from((await f.crm.prospectsData(userA,'new')).prospects,p=>p.name),['Sample <Bakery>'])
+
+    const html=await ejs.renderFile(path.join(root,'views/prospects.ejs'),{firstName:'Sample',list:await f.crm.prospectsData(userA)},views)
+    assert(html.includes('Sample &lt;Bakery&gt;'));assert(!html.includes('Sample <Bakery>'))
+    assert(html.includes('data-due="overdue"'));assert(html.includes('>62<'));assert(html.includes('Never'))
+    assert(!html.includes('Date saved'));assert(!html.includes('Visit website'))
+    const empty=await ejs.renderFile(path.join(root,'views/prospects.ejs'),{firstName:'Sample',list:await f.crm.prospectsData(userA,'won')},views)
+    assert(empty.includes('No prospects in Won.'))
+})

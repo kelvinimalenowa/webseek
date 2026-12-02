@@ -205,6 +205,38 @@ async function dashboardData(userId) {
     }
 }
 
+// The prospects list: one row per prospect with stage, last contact, the
+// earliest open follow-up and the mobile speed score. Counts feed the filters.
+async function prospectsData(userId, stage = '') {
+    const all = await Prospect.find({ user: userId })
+        .select('name industry location status lastContactOn mobileAnalysis.performance createdAt')
+        .sort({ createdAt: -1, _id: -1 }).lean()
+    const counts = Object.fromEntries(STAGES.map(name => [name, 0]))
+    for (const prospect of all) {
+        prospect.stage = STAGES.includes(prospect.status) ? prospect.status : 'new'
+        counts[prospect.stage]++
+    }
+    const rows = stage ? all.filter(prospect => prospect.stage === stage) : all
+    const tasks = rows.length ? await Task.find({ user: userId, completedAt: null, prospect: { $in: rows.map(row => row._id) } })
+        .sort({ dueOn: 1, createdAt: 1, _id: 1 }).select('prospect title dueOn').lean() : []
+    const nextByProspect = new Map()
+    for (const task of tasks) if (!nextByProspect.has(String(task.prospect))) nextByProspect.set(String(task.prospect), task)
+    const today = dates.today()
+    for (const row of rows) {
+        row.nextTask = nextByProspect.get(String(row._id)) || null
+        row.daysSinceContact = row.lastContactOn ? dates.daysBetween(row.lastContactOn, today) : null
+    }
+    // Most urgent next step first. Rows without one keep newest-saved order.
+    rows.sort((a, b) => {
+        if (a.nextTask && b.nextTask) return a.nextTask.dueOn < b.nextTask.dueOn ? -1 : a.nextTask.dueOn > b.nextTask.dueOn ? 1 : 0
+        return a.nextTask ? -1 : b.nextTask ? 1 : 0
+    })
+    return {
+        prospects: rows, counts, total: all.length, selectedStage: stage, stages: STAGES,
+        formatDate: dates.formatDate, dueState: date => dates.dueState(date, today)
+    }
+}
+
 function registerRoutes(app, formatFindingText) {
     const render = (req, res, options) => renderBusiness(req, res, { ...options, formatFindingText })
     const text = value => typeof value === 'string' ? value.trim() : ''
@@ -452,6 +484,6 @@ async function deleteProspect(prospectId, userId) {
 }
 
 module.exports = {
-    registerRoutes, renderBusiness, dashboardData, deleteProspect,
+    registerRoutes, renderBusiness, dashboardData, prospectsData, deleteProspect,
     migrateProspectNotes, refreshLastContact, changeStage, inTransaction, buildFeed, STAGES
 }

@@ -4,102 +4,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Saved prospects | WebSeek</title>
+  <title>Prospects | WebSeek</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/prospects.css">
+  <script src="/js/prospects.js" defer></script>
 </head>
 
 <body class="app-page">
   <a class="app-skip-link" href="#app-content">Skip to content</a>
-
+  <%
+    const stageLabel = value => value.charAt(0).toUpperCase() + value.slice(1)
+    const path = ['new', 'contacted', 'interested', 'won']
+    const score = value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null
+    const selected = list.selectedStage
+  %>
   <div class="app-shell">
     <%- include('partials/sidebar', { activePage: 'prospects' }) %>
 
     <main class="app-content app-workspace prospects-content" id="app-content" tabindex="-1">
       <header class="app-workspace-header">
-        <div class="app-workspace-topline"><span>Workspace / Prospects</span><a href="/dashboard">View pipeline</a></div>
         <div class="app-workspace-title-row">
-          <div>
-            <h1>Saved prospects</h1>
-            <p>Businesses you've saved for follow-up.</p>
-          </div>
+          <h1>Prospects</h1>
           <a class="app-primary-link" href="/discover">Find businesses</a>
         </div>
-        <nav class="app-workspace-tabs app-stage-tabs" aria-label="Filter prospects by stage">
-          <a href="/prospects" aria-current="<%= selectedStatus === '' ? 'page' : 'false' %>">All prospects</a>
-          <% ['new', 'contacted', 'interested', 'won', 'lost'].forEach(status => { %>
-          <a href="/prospects?status=<%= status %>" data-stage="<%= status %>" aria-current="<%= selectedStatus === status ? 'page' : 'false' %>">
-            <span class="app-stage-mark" aria-hidden="true"></span><%= status.charAt(0).toUpperCase() + status.slice(1) %>
-          </a>
+        <nav class="app-workspace-tabs" aria-label="Filter by stage">
+          <a href="/prospects" aria-current="<%= selected === '' ? 'page' : 'false' %>">All<span><%= list.total %></span></a>
+          <% list.stages.forEach(stage => { %>
+          <a href="/prospects?status=<%= stage %>" aria-current="<%= selected === stage ? 'page' : 'false' %>"><%= stageLabel(stage) %><span><%= list.counts[stage] %></span></a>
           <% }) %>
         </nav>
       </header>
 
       <div class="app-workspace-body">
-        <section class="app-panel prospects-list-panel" aria-labelledby="prospects-heading">
-          <div class="app-section-heading">
-            <h2 id="prospects-heading"><%= selectedStatus ? selectedStatus.charAt(0).toUpperCase() + selectedStatus.slice(1) + ' prospects' : 'All prospects' %></h2>
-            <p class="prospects-results-count"><%= prospects.length %> <%= prospects.length === 1 ? 'prospect' : 'prospects' %></p>
-          </div>
-
-          <% if (prospects.length === 0) { %>
-          <div class="app-empty-state">
-            <% if (selectedStatus) { %>
-            <h3>No prospects match this status.</h3>
-            <p>Choose another status or clear the filter to see all your saved prospects.</p>
-            <a class="app-primary-link" href="/prospects">View all prospects</a>
-            <% } else { %>
-            <h3>Your next client starts here.</h3>
-            <p>No saved prospects yet. Visit Discover to find businesses.</p>
-            <a class="app-primary-link" href="/discover">Find businesses</a>
-            <% } %>
-          </div>
+        <% if (list.prospects.length === 0) { %>
+        <div class="pipeline-empty">
+          <% if (selected) { %>
+          <p>No prospects in <%= stageLabel(selected) %>.</p>
+          <a class="pipeline-link" href="/prospects">Show all</a>
           <% } else { %>
-          <table class="app-table prospects-table" role="table">
-            <caption class="app-sr-only">Saved prospects matching the current status filter</caption>
-            <thead role="rowgroup">
-              <tr role="row">
-                <th scope="col" role="columnheader">Business</th>
-                <th scope="col" role="columnheader">Status</th>
-                <th scope="col" role="columnheader">Date saved</th>
-                <th scope="col" role="columnheader">Website</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              <% prospects.forEach(prospect => { %>
-              <% const status = prospect.status || 'new' %>
-              <% const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
-              <% const hasSavedDate = savedDate && !Number.isNaN(savedDate.getTime()) %>
-              <tr role="row">
-                <td role="cell">
-                  <a class="app-business-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
-                  <% if (prospect.industry || prospect.location) { %>
-                  <p class="app-business-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p>
-                  <% } %>
-                </td>
-                <td role="cell">
-                  <span class="app-status" data-stage="<%= status %>"><%= status.charAt(0).toUpperCase() + status.slice(1) %></span>
-                </td>
-                <td class="app-date" role="cell">
-                  <span class="app-mobile-label" aria-hidden="true">Saved </span>
-                  <% if (hasSavedDate) { %>
-                  <time datetime="<%= savedDate.toISOString() %>"><%= savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) %></time>
-                  <% } else { %>
-                  <span>Not recorded</span>
-                  <% } %>
-                </td>
-                <td role="cell">
-                  <% if (prospect.website) { %>
-                  <a class="prospects-website" href="<%= prospect.website %>" target="_blank" rel="noopener noreferrer">Visit website<span class="app-sr-only"> for <%= prospect.name %> (opens in a new tab)</span></a>
-                  <% } else { %>
-                  <span class="prospects-no-website">No website listed</span>
-                  <% } %>
-                </td>
-              </tr>
-              <% }) %>
-            </tbody>
-          </table>
+          <p>No prospects yet.</p>
+          <a class="app-primary-link" href="/discover">Find businesses</a>
           <% } %>
-        </section>
+        </div>
+        <% } else { %>
+        <table class="pipeline">
+          <caption class="app-sr-only"><%= selected ? stageLabel(selected) + ' prospects' : 'All prospects' %>, most urgent next step first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Business</th>
+              <th scope="col">Stage</th>
+              <th scope="col">Last contact</th>
+              <th scope="col">Next step</th>
+              <th scope="col" class="pipeline-num">Mobile</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% list.prospects.forEach(prospect => { %>
+            <% const step = path.indexOf(prospect.stage) %>
+            <% const next = prospect.nextTask %>
+            <% const due = next ? list.dueState(next.dueOn) : '' %>
+            <% const mobile = score(prospect.mobileAnalysis?.performance) %>
+            <% const days = prospect.daysSinceContact %>
+            <tr data-href="/prospects/<%= prospect._id %>">
+              <td data-label="Business">
+                <a class="pipeline-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
+                <% if (prospect.industry || prospect.location) { %><p class="pipeline-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p><% } %>
+              </td>
+              <td data-label="Stage">
+                <span class="pipeline-stage">
+                  <span class="pipeline-dots" data-lost="<%= prospect.stage === 'lost' %>" aria-hidden="true"><% path.forEach((_, index) => { %><span <%- step >= index ? 'data-done' : '' %>></span><% }) %></span>
+                  <%= stageLabel(prospect.stage) %>
+                </span>
+              </td>
+              <td data-label="Last contact">
+                <% if (prospect.lastContactOn) { %>
+                <time datetime="<%= prospect.lastContactOn %>"><%= days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago` %></time>
+                <% } else { %><span class="pipeline-muted">Never</span><% } %>
+              </td>
+              <td data-label="Next step">
+                <% if (next) { %>
+                <span class="pipeline-next"><%= next.title %></span>
+                <span class="pipeline-due" data-due="<%= due %>"><%= due === 'overdue' ? 'Overdue · ' : due === 'today' ? 'Today · ' : '' %><time datetime="<%= next.dueOn %>"><%= list.formatDate(next.dueOn) %></time></span>
+                <% } else { %><span class="pipeline-muted">None</span><% } %>
+              </td>
+              <td data-label="Mobile" class="pipeline-num">
+                <% if (mobile !== null) { %><span class="pipeline-score"><%= mobile %><span class="pipeline-meter" style="--fill: <%= mobile %>%" aria-hidden="true"></span></span><% } else { %><span class="pipeline-muted">n/a</span><% } %>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <% } %>
       </div>
     </main>
   </div>
