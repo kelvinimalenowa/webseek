@@ -133,61 +133,17 @@ module.exports = function (app) {
         }
 
         try {
-            const user = await User.findById(req.session.userId)
-                .select('firstName')
-
+            const user = await User.findById(req.session.userId).select('firstName')
             if (!user) {
                 return res.redirect('/login')
             }
-
-            const prospects = await Prospect.find({
-                user: req.session.userId
-            })
-                .select('name industry location website status createdAt')
-                .sort({ createdAt: -1, _id: -1 })
-                .lean()
-
-            const statusCounts = {
-                new: 0,
-                contacted: 0,
-                interested: 0,
-                won: 0,
-                lost: 0
-            }
-
-            const pipelineGroups = { new: [], contacted: [], interested: [], won: [], lost: [] }
-
-            prospects.forEach(prospect => {
-                const status = prospect.status || 'new'
-
-                if (Object.hasOwn(statusCounts, status)) {
-                    statusCounts[status] += 1
-                    pipelineGroups[status].push(prospect)
-                }
-            })
-
-            const dashboardView = ['pipeline', 'recent', 'closed'].includes(req.query.view)
-                ? req.query.view
-                : 'pipeline'
-
-            const followups = await crm.dashboardData(req.session.userId)
-
-            res.render('dashboard', {
-                followups: followups,
-                dashboardView: dashboardView,
-                pipelineGroups: pipelineGroups,
-                firstName: user.firstName,
-                totalProspects: prospects.length,
-                statusCounts: statusCounts,
-                recentProspects: prospects.slice(0, 3)
-            })
-
+            const today = await crm.todayData(req.session.userId)
+            return res.render('dashboard', { firstName: user.firstName, today })
         } catch (err) {
             return res.status(500).send('Unable to load your dashboard.')
         }
     })
 
-    // discover page
     app.get('/discover', async (req, res) => {
         if (!req.session.userId) {
             return res.redirect('/login')

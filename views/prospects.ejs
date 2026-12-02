@@ -17,6 +17,7 @@
     const path = ['new', 'contacted', 'interested', 'won']
     const score = value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null
     const selected = list.selectedStage
+    const initial = name => (String(name).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase()
   %>
   <div class="app-shell">
     <%- include('partials/sidebar', { activePage: 'prospects' }) %>
@@ -66,12 +67,12 @@
             <% const mobile = score(prospect.mobileAnalysis?.performance) %>
             <% const days = prospect.daysSinceContact %>
             <tr data-href="/prospects/<%= prospect._id %>">
-              <td data-label="Business">
+              <td data-label="Business"><div class="pipeline-biz"><span class="app-tile" aria-hidden="true"><%= initial(prospect.name) %></span><div>
                 <a class="pipeline-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
                 <% if (prospect.industry || prospect.location) { %><p class="pipeline-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p><% } %>
-              </td>
+              </div></div></td>
               <td data-label="Stage">
-                <span class="pipeline-stage">
+                <span class="pipeline-stage" data-stage="<%= prospect.stage %>">
                   <span class="pipeline-dots" data-lost="<%= prospect.stage === 'lost' %>" aria-hidden="true"><% path.forEach((_, index) => { %><span <%- step >= index ? 'data-done' : '' %>></span><% }) %></span>
                   <%= stageLabel(prospect.stage) %>
                 </span>

@@ -188,20 +188,42 @@ async function renderBusiness(req, res, options = {}) {
     })
 }
 
-async function dashboardData(userId) {
-    const currentDay = dates.today()
-    const filter = { user: userId, completedAt: null }
-    const [tasks, overdue, dueToday, upcoming] = await Promise.all([
-        Task.find(filter).sort({ dueOn: 1, createdAt: 1, _id: 1 }).limit(8)
-            .populate({ path: 'prospect', select: 'name', match: { user: userId } }).lean(),
-        Task.countDocuments({ ...filter, dueOn: { $lt: currentDay } }),
-        Task.countDocuments({ ...filter, dueOn: currentDay }),
-        Task.countDocuments({ ...filter, dueOn: { $gt: currentDay } })
+const QUIET_DAYS = 14
+const ACTIVE_STAGES = ['new', 'contacted', 'interested']
+
+// The Today dashboard: what's due, what's coming this week, which active
+// prospects are going quiet, and a one-line pipeline count.
+async function todayData(userId) {
+    const today = dates.today()
+    const weekEnd = dates.addDays(today, 7)
+    const [prospects, openTasks] = await Promise.all([
+        Prospect.find({ user: userId }).select('name status lastContactOn createdAt').lean(),
+        Task.find({ user: userId, completedAt: null }).sort({ dueOn: 1, createdAt: 1, _id: 1 }).select('prospect title dueOn').lean()
     ])
+    const byId = new Map(prospects.map(prospect => [String(prospect._id), prospect]))
+    const counts = Object.fromEntries(STAGES.map(name => [name, 0]))
+    for (const prospect of prospects) {
+        prospect.stage = STAGES.includes(prospect.status) ? prospect.status : 'new'
+        counts[prospect.stage]++
+    }
+    // Only follow-ups whose prospect belongs to this user are shown.
+    const tasks = openTasks.filter(task => byId.has(String(task.prospect)))
+        .map(task => ({ ...task, prospect: byId.get(String(task.prospect)) }))
+    const scheduled = new Set(tasks.map(task => String(task.prospect._id)))
+    const quiet = prospects.filter(prospect => ACTIVE_STAGES.includes(prospect.stage) && !scheduled.has(String(prospect._id)))
+        .map(prospect => {
+            const savedOn = prospect.createdAt ? dates.today(new Date(prospect.createdAt)) : null
+            const since = prospect.lastContactOn || savedOn
+            return { ...prospect, days: since ? dates.daysBetween(since, today) : null, neverContacted: !prospect.lastContactOn }
+        })
+        .filter(prospect => prospect.days !== null && prospect.days >= QUIET_DAYS)
+        .sort((a, b) => b.days - a.days)
     return {
-        tasks: tasks.filter(task => task.prospect), overdue, dueToday, upcoming,
-        total: overdue + dueToday + upcoming,
-        formatDate: dates.formatDate, dueState: date => dates.dueState(date, currentDay)
+        due: tasks.filter(task => task.dueOn <= today),
+        upcoming: tasks.filter(task => task.dueOn > today && task.dueOn <= weekEnd),
+        quiet, quietDays: QUIET_DAYS, counts, total: prospects.length, stages: STAGES,
+        today, todayLabel: dates.longDate(today),
+        formatDate: dates.formatDate, dueState: date => dates.dueState(date, today)
     }
 }
 
@@ -484,6 +506,6 @@ async function deleteProspect(prospectId, userId) {
 }
 
 module.exports = {
-    registerRoutes, renderBusiness, dashboardData, prospectsData, deleteProspect,
+    registerRoutes, renderBusiness, todayData, prospectsData, deleteProspect,
     migrateProspectNotes, refreshLastContact, changeStage, inTransaction, buildFeed, STAGES
 }

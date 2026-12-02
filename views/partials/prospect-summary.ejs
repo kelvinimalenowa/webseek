@@ -26,7 +26,7 @@
   <div class="summary-strip">
     <section class="summary-cell" aria-labelledby="summary-stage-label">
       <h2 class="summary-label" id="summary-stage-label">Stage</h2>
-      <div class="stage-bar" data-lost="<%= crm.stage === 'lost' %>" aria-hidden="true">
+      <div class="stage-bar" data-stage="<%= crm.stage %>" data-lost="<%= crm.stage === 'lost' %>" aria-hidden="true">
         <% path.forEach((step, index) => { %><span <%- stepIndex >= index ? 'data-done' : '' %>></span><% }) %>
       </div>
       <form class="summary-stage-form" action="<%= businessPath %>/status" method="POST" data-stage-form>

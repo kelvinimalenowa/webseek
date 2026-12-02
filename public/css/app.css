@@ -1160,3 +1160,14 @@
 @media (prefers-reduced-motion: reduce) {
     .app-workspace-tabs a { transition: none; }
 }
+
+/* Business letter tile: neutral, so color keeps meaning stage or urgency. */
+.app-tile { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border:1px solid var(--app-line); border-radius:10px; background:var(--app-tint); color:var(--app-text); font-size:.9375rem; font-weight:700; }
+
+/* Stage colors: the same color for a stage wherever it appears (pipeline bar,
+   list dots, prospect stage bar). Set by data-stage on the element or parent. */
+.app-page [data-stage="new"] { --stage-color:var(--stage-new-accent); }
+.app-page [data-stage="contacted"] { --stage-color:var(--stage-contacted-accent); }
+.app-page [data-stage="interested"] { --stage-color:var(--stage-interested-accent); }
+.app-page [data-stage="won"] { --stage-color:var(--stage-won-accent); }
+.app-page [data-stage="lost"] { --stage-color:var(--stage-lost-accent); }

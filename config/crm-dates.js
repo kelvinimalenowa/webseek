@@ -33,3 +33,17 @@ function daysBetween(from, to) {
 }
 
 module.exports.daysBetween = daysBetween
+
+function addDays(value, days) {
+    if (!isCalendarDate(value)) return null
+    return new Date(Date.parse(`${value}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+}
+
+// "Wednesday, December 2"
+function longDate(value) {
+    if (!isCalendarDate(value)) return ''
+    return new Date(`${value}T12:00:00.000Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+module.exports.addDays = addDays
+module.exports.longDate = longDate

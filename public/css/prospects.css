@@ -15,14 +15,17 @@
 .pipeline tbody tr[data-href] { cursor:pointer; }
 .pipeline-name { color:var(--app-text); font-size:.9375rem; font-weight:600; text-decoration:none; overflow-wrap:anywhere; }
 .pipeline-name:hover { color:var(--app-primary); text-decoration:underline; }
+.pipeline-biz { display:flex; align-items:center; gap:12px; min-width:0; }
+.pipeline-biz > div { min-width:0; }
 .pipeline-meta { margin-top:2px; color:var(--app-muted); font-size:.8125rem; }
 .pipeline-muted { color:var(--app-muted); }
 
 .pipeline-stage { display:inline-flex; align-items:center; gap:10px; font-weight:500; white-space:nowrap; }
 .pipeline-dots { display:inline-grid; grid-template-columns:repeat(4, 8px); gap:3px; }
 .pipeline-dots span { height:8px; border-radius:50%; background:var(--app-line); }
-.pipeline-dots span[data-done] { background:var(--app-primary); }
-.pipeline-dots[data-lost="true"] span { background:var(--app-line); }
+.pipeline-dots span[data-done] { background:var(--stage-color); }
+/* Lost sits off the path: all four dots in its color, faded. */
+.pipeline-dots[data-lost="true"] span { background:var(--stage-color); opacity:.45; }
 
 .pipeline-next { display:block; font-weight:500; overflow-wrap:anywhere; }
 .pipeline-due { display:block; margin-top:2px; color:var(--app-muted); font-size:.8125rem; }

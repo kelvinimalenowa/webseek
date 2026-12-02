@@ -1,5 +1,4 @@
 <% const accountName = typeof firstName === 'string' ? firstName.trim() : '' %>
-<% const currentView = typeof dashboardView === 'string' ? dashboardView : 'pipeline' %>
 <aside class="app-sidebar">
   <a class="app-brand" href="/dashboard" aria-label="WebSeek dashboard">WebSeek<span class="app-brand-caption">PROSPECT WORKSPACE</span></a>
 
@@ -9,13 +8,6 @@
       <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>
       Dashboard
     </a>
-    <% if (activePage === 'dashboard') { %>
-    <div class="app-subnavigation" aria-label="Dashboard views">
-      <% [{ key: 'pipeline', label: 'Pipeline' }, { key: 'recent', label: 'Recently saved' }, { key: 'closed', label: 'Closed prospects' }].forEach(item => { %>
-      <a href="/dashboard?view=<%= item.key %>" data-dashboard-link="<%= item.key %>" <% if (currentView === item.key) { %>aria-current="location"<% } %>><%= item.label %></a>
-      <% }) %>
-    </div>
-    <% } %>
     <a href="/discover" <% if (activePage === 'discover') { %>aria-current="page"<% } %>>
       <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="7.5"></circle><path d="m16 16 5 5"></path></svg>
       Discover

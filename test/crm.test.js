@@ -304,12 +304,12 @@ test('"Show older" grows the feed in steps of 20 and clamps bad values', async (
     assert.equal((await f.page({show:'5000'})).data.crm.show,1000)
 })
 
-test('follow-ups: schedule, edit, complete, reopen and dashboard counts still work', async () => {
+test('follow-ups: schedule, edit, complete, reopen and the Today view stay in sync', async () => {
     const f=fixture()
     let response=await f.call('/prospects/:id/tasks',f.req({title:'Follow up',dueOn:'2026-01-01',completedAt:new Date(),user:userB}))
     assert.equal(response.redirect[0],303)
     const task=f.db.tasks[0];assert.equal(task.completedAt,null);assert.equal(task.user,userA)
-    let data=await f.crm.dashboardData(userA);assert.equal(data.total,1);assert.equal(data.overdue,1)
+    let data=await f.crm.todayData(userA);assert.equal(data.due.length,1);assert.equal(data.due[0].title,'Follow up')
     let request=f.req({title:'Follow up again',dueOn:'2099-01-01',show:'40'});request.params.taskId=task._id
     response=await f.call('/prospects/:id/tasks/:taskId/edit',request);assert.match(response.redirect[1],/show=40/);assert.equal(f.db.tasks[0].dueOn,'2099-01-01')
     request=f.req({returnTo:'dashboard'});request.params.taskId=task._id
@@ -337,7 +337,7 @@ test('cross-user and cross-prospect mutations are rejected before writes', async
         const response=await f.call(`/prospects/:id/activities/:activityId/${action}`,request);assert.equal(response.code,404,action)
     }
     assert.equal(f.db.tasks[0].completedAt,null);assert.equal(f.db.activities.length,1)
-    const dashboard=await f.crm.dashboardData(userA);assert.equal(dashboard.total,0)
+    const dashboard=await f.crm.todayData(userA);assert.equal(dashboard.due.length,0);assert.equal(dashboard.upcoming.length,0)
 })
 
 test('prospect deletion removes scoped CRM records and rolls back if cleanup fails', async () => {
@@ -382,19 +382,49 @@ test('the prospect page renders the rail and timeline, and escapes user text', a
     assert(emptyHtml.includes('Nothing logged yet.'));assert(emptyHtml.includes('Never'))
 })
 
-test('the dashboard template still renders follow-ups', async () => {
+test('Today shows due and upcoming follow-ups, going-quiet prospects and stage counts', async () => {
     const f=fixture()
-    await f.models['./models/task'].create({user:userA,prospect:prospectA,title:'<follow up>',dueOn:dates.today()})
-    const followups=await f.crm.dashboardData(userA)
-    const dashboard=await ejs.renderFile(path.join(root,'views/dashboard.ejs'),{firstName:'Sample',dashboardView:'pipeline',statusCounts:{new:1,contacted:0,interested:0,won:0,lost:0},pipelineGroups:{new:f.db.prospects.slice(0,1),contacted:[],interested:[],won:[],lost:[]},totalProspects:1,recentProspects:[],followups},views)
-    assert(dashboard.includes('&lt;follow up&gt;'));assert(dashboard.includes('name="returnTo" value="dashboard"'))
+    const P=f.models['./models/prospect'], T=f.models['./models/task']
+    const today=dates.today(), day=n=>dates.addDays(today,n)
+    f.db.prospects[0].lastContactOn=day(-2)
+    const quiet=await P.create({user:userA,name:'Quiet <Cafe>',status:'contacted',lastContactOn:day(-20)})
+    const never=await P.create({user:userA,name:'Never Deli',status:'new',createdAt:new Date(Date.now()-30*864e5)})
+    const fresh=await P.create({user:userA,name:'Fresh Gym',status:'new',createdAt:new Date()})
+    const scheduled=await P.create({user:userA,name:'Scheduled Spa',status:'interested',lastContactOn:day(-40)})
+    const won=await P.create({user:userA,name:'Won Shop',status:'won',lastContactOn:day(-90)})
+    await T.create({user:userA,prospect:prospectA,title:'<Overdue>',dueOn:day(-3)})
+    await T.create({user:userA,prospect:prospectA,title:'Today one',dueOn:today})
+    await T.create({user:userA,prospect:scheduled._id,title:'Next week',dueOn:day(6)})
+    await T.create({user:userA,prospect:scheduled._id,title:'Much later',dueOn:day(30)})
+    await T.create({user:userA,prospect:prospectA,title:'Finished',dueOn:day(-1),completedAt:new Date()})
+    await T.create({user:userB,prospect:prospectB,title:'Private',dueOn:day(-1)})
+    // A task that points at another user's prospect is never shown.
+    await T.create({user:userA,prospect:prospectB,title:'Stray',dueOn:day(-1)})
+    const data=await f.crm.todayData(userA)
+    assert.deepEqual(Array.from(data.due,t=>t.title),['<Overdue>','Today one'])
+    assert.equal(data.due[0].prospect.name,'Sample <Bakery>')
+    assert.deepEqual(Array.from(data.upcoming,t=>t.title),['Next week'])
+    assert.deepEqual(Array.from(data.quiet,p=>p.name),['Never Deli','Quiet <Cafe>'])
+    assert.equal(data.quiet[0].neverContacted,true);assert.equal(data.quiet[1].days,20)
+    assert.equal(data.counts.new,3);assert.equal(data.counts.contacted,1);assert.equal(data.counts.won,1);assert.equal(data.total,6)
+    void fresh;void won;void never;void quiet
+
+    const html=await ejs.renderFile(path.join(root,'views/dashboard.ejs'),{firstName:'Sample',today:data},views)
+    assert(html.includes('&lt;Overdue&gt;'));assert(!html.includes('<Overdue>'));assert(html.includes('Quiet &lt;Cafe&gt;'))
+    assert(html.includes('name="returnTo" value="dashboard"'));assert(html.includes('id="follow-ups-heading"'))
+    assert(html.includes('Never contacted, saved 30 days ago'));assert(html.includes('Last contact 20 days ago'))
+    assert(html.includes('/prospects?status=contacted'))
+    assert(!html.includes('data-dashboard-panel'));assert(!html.includes('app-subnavigation'));assert(!html.includes('Recently saved'))
+    const empty=fixture();empty.db.prospects=empty.db.prospects.filter(p=>p.user!==userA)
+    const emptyHtml=await ejs.renderFile(path.join(root,'views/dashboard.ejs'),{firstName:'Sample',today:await empty.crm.todayData(userA)},views)
+    assert(emptyHtml.includes('No prospects yet.'))
 })
 
-test('the main routes pass the CRM data alongside the existing dashboard locals', async () => {
+test('the main routes pass CRM data to the dashboard, prospect and list pages', async () => {
     const handlers = {}, exports = { exports:{} }
-    const followups = {tasks:[],overdue:0,dueToday:0,upcoming:0,total:0}
+    const todayStub = {due:[],upcoming:[],quiet:[]}
     const crm = {
-        registerRoutes:()=>{}, dashboardData:async user=>{assert.equal(user,userA);return followups},
+        registerRoutes:()=>{}, todayData:async user=>{assert.equal(user,userA);return todayStub},
         renderBusiness:async(req,res)=>res.send('business helper'), deleteProspect:async()=>true,
         STAGES:['new','contacted','interested','won','lost'], prospectsData:async(user,stage)=>({user,stage})
     }
@@ -408,7 +438,7 @@ test('the main routes pass the CRM data alongside the existing dashboard locals'
     exports.exports({get:(url,fn)=>{handlers['GET '+url]=fn},post:(url,fn)=>{posts.push(url);handlers['POST '+url]=fn}})
     assert(!posts.includes('/prospects/:id/notes'));assert(!posts.includes('/prospects/:id/status'))
     await handlers['GET /dashboard']({session:{userId:userA},query:{view:'closed'}},response={render(name,data){this.name=name;this.data=data},status(code){this.code=code;return this},send(message){this.message=message},redirect(...args){this.redirected=args}})
-    assert.equal(response.name,'dashboard');assert.equal(response.data.followups,followups);assert.equal(response.data.dashboardView,'closed');assert.equal(response.data.pipelineGroups.new.length,1)
+    assert.equal(response.name,'dashboard');assert.equal(response.data.today,todayStub);assert.equal(response.data.firstName,'Sample')
     await handlers['GET /prospects/:id']({session:{userId:userA},params:{id:prospectA}},response);assert.equal(response.message,'business helper')
     await handlers['GET /prospects']({session:{userId:userA},query:{status:'won'}},response)
     assert.equal(response.name,'prospects');assert.equal(response.data.list.user,userA);assert.equal(response.data.list.stage,'won')
