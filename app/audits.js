@@ -28,6 +28,7 @@ function registerRoutes(app, dependencies = {}) {
         const notice = code => res.redirect(303, `${destination}?auditNotice=${code}#analysis-heading`)
         const mode = req.body?.auditMode === undefined ? 'combined' : req.body.auditMode
         if (!['combined', 'content'].includes(mode)) return errorRedirect('scope')
+        if (req.session.demo === true) return errorRedirect('demo')
         const token = randomUUID()
         let hasLease = false
         try {

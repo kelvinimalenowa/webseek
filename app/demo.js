@@ -2,8 +2,11 @@
 // is made up. Dates are relative to the day it's seeded, so the Today page
 // always has something due, coming up and going quiet.
 const fs = require('fs')
+const crypto = require('crypto')
+const bcrypt = require('bcrypt')
 const path = require('path')
 const mongoose = require('mongoose')
+const User = require('./models/user')
 const Prospect = require('./models/prospect')
 const Activity = require('./models/activity')
 const Task = require('./models/task')
@@ -11,6 +14,11 @@ const dates = require('../config/crm-dates')
 
 const DEMO_EMAIL = 'demo@example.com'
 const DEMO_NAME = { firstName: 'Jordan', lastName: 'Lee' }
+// Visitor copies from the "Try the demo" button. Sessions last an hour, so
+// two hours covers anyone still clicking around. The cap keeps a flood of
+// clicks from filling the database: the oldest copies make room.
+const VISITOR_HOURS = 2
+const MAX_VISITORS = 40
 
 // [category]: what the audit says when that area is working, and the
 // priority it suggests when it isn't.
@@ -360,4 +368,41 @@ async function seedDemoAccount(userId, { today = dates.today() } = {}) {
     return BUSINESSES.length
 }
 
-module.exports = { seedDemoAccount, DEMO_EMAIL, DEMO_NAME, BUSINESSES }
+// Removes visitor accounts and everything they own. Ids that aren't visitor
+// accounts are ignored, so a real account can never be deleted here.
+async function deleteVisitors(userIds) {
+    const visitors = await User.find({ _id: { $in: userIds }, demoExpiresAt: { $exists: true } }).select('_id').lean()
+    const ids = visitors.map(visitor => visitor._id)
+    if (!ids.length) return
+    const owner = { user: { $in: ids } }
+    await Promise.all([Prospect.deleteMany(owner), Activity.deleteMany(owner), Task.deleteMany(owner)])
+    await User.deleteMany({ _id: { $in: ids } })
+}
+
+async function cleanUpVisitors(now = new Date()) {
+    const visitors = await User.find({ demoExpiresAt: { $exists: true } }).sort({ demoExpiresAt: -1 }).select('_id demoExpiresAt').lean()
+    const keep = visitors.filter(visitor => visitor.demoExpiresAt > now).slice(0, MAX_VISITORS - 1)
+    const keepIds = new Set(keep.map(visitor => String(visitor._id)))
+    await deleteVisitors(visitors.filter(visitor => !keepIds.has(String(visitor._id))).map(visitor => visitor._id))
+}
+
+// A private, throwaway copy of the demo data for one visitor.
+async function createVisitorDemo(now = new Date()) {
+    await cleanUpVisitors(now)
+    const user = await User.create({
+        ...DEMO_NAME,
+        email: `visitor-${crypto.randomBytes(8).toString('hex')}@demo.invalid`,
+        // Nobody knows this password: the account is only reachable through its session.
+        password: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10),
+        demoExpiresAt: new Date(now.getTime() + VISITOR_HOURS * 3600000)
+    })
+    try {
+        await seedDemoAccount(user._id)
+    } catch (err) {
+        await deleteVisitors([user._id])
+        throw err
+    }
+    return user
+}
+
+module.exports = { seedDemoAccount, createVisitorDemo, deleteVisitors, DEMO_EMAIL, DEMO_NAME, BUSINESSES }

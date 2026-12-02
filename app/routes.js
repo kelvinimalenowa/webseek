@@ -6,6 +6,7 @@ const mongoose = require('mongoose')
 const audits = require('./audits')
 const MarkdownIt = require('markdown-it')
 const crm = require('./crm')
+const demo = require('./demo')
 
 // converting improvement recommendations to markdown
 const findingMarkdown = new MarkdownIt({
@@ -49,6 +50,12 @@ function renderWelcome(res, options = {}) {
 }
 
 module.exports = function (app) {
+    // Lets every page know it's a visitor demo copy (see /demo below).
+    app.use((req, res, next) => {
+        res.locals.isDemo = req.session?.demo === true
+        next()
+    })
+
     crm.registerRoutes(app, formatFindingText)
     audits.registerRoutes(app)
 
@@ -110,8 +117,28 @@ module.exports = function (app) {
         }
     })
 
+    // "Try the demo": a private copy of the sample data for this visitor only.
+    app.post('/demo', async (req, res) => {
+        const fail = () => renderWelcome(res, { status: 500, activeAuth: 'login', error: 'The demo could not start. Please try again.' })
+        try {
+            const user = await demo.createVisitorDemo()
+            req.session.regenerate(err => {
+                if (err) return fail()
+                req.session.userId = user._id.toString()
+                req.session.demo = true
+                req.session.save(err => err ? fail() : res.redirect(303, '/dashboard'))
+            })
+        } catch (err) {
+            return fail()
+        }
+    })
+
     //logging out
-    app.post('/logout', (req, res) => {
+    app.post('/logout', async (req, res) => {
+        // A visitor's demo copy isn't needed once they leave.
+        if (req.session.demo === true && req.session.userId) {
+            await demo.deleteVisitors([req.session.userId]).catch(() => {})
+        }
         req.session.destroy(err => {
             if (err) {
                 return res.status(500).send('Unable to log out. Please try again.')
@@ -169,7 +196,9 @@ module.exports = function (app) {
             let businesses = []
             let error = ''
 
-            if (hasSearched) {
+            if (hasSearched && res.locals.isDemo) {
+                error = 'Search is off in the demo. Sign up to search real businesses.'
+            } else if (hasSearched) {
                 try {
                     const places = await searchBusinesses(location, industry)
 

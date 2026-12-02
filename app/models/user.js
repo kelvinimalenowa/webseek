@@ -29,6 +29,12 @@ const userSchema = new mongoose.Schema({
     createdAt: {
         type: Date,
         default: Date.now
+    },
+
+    // Set only on "Try the demo" visitor accounts, which are deleted after this.
+    demoExpiresAt: {
+        type: Date,
+        default: undefined
     }
 })
 

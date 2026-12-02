@@ -18,11 +18,19 @@
     </a>
   </nav>
 
+  <% if (typeof isDemo !== 'undefined' && isDemo) { %>
+  <div class="app-sidebar-note">
+    <h2>You're in a demo</h2>
+    <p>Everything here is sample data. Click around and change anything. It's deleted when you leave.</p>
+    <a href="/?auth=signup#account">Sign up for real</a>
+  </div>
+  <% } else { %>
   <div class="app-sidebar-note">
     <h2>Your next opportunity</h2>
     <p>Find a business, understand its website, and build your prospect list.</p>
     <a href="/discover">Find businesses</a>
   </div>
+  <% } %>
   <div class="app-account">
     <span class="app-avatar" aria-hidden="true"><%= accountName.charAt(0).toUpperCase() || 'W' %></span>
     <div class="app-account-details">

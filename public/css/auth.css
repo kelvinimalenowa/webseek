@@ -288,6 +288,57 @@
     background: var(--auth-canvas);
 }
 
+/* "Try the demo" sits under the card: quieter than Sign in, same button style. */
+.auth-demo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    padding: 16px 18px;
+    border: 1px dashed var(--auth-ink);
+    border-radius: 12px;
+    background: var(--auth-paper);
+}
+
+.auth-demo p {
+    margin: 0;
+    color: var(--auth-ink);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.auth-demo-button {
+    flex: none;
+    min-height: 44px;
+    padding: 9px 16px;
+    border: 2px solid var(--auth-ink);
+    background: var(--auth-paper);
+    color: var(--auth-ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.auth-demo-button:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--auth-ink);
+}
+
+.auth-demo-button:active {
+    transform: none;
+    box-shadow: none;
+}
+
+@media (max-width: 480px) {
+    .auth-demo {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+}
+
 /* Three signup rows: names, email, and passwords. */
 .auth-form--signup {
     display: grid;

@@ -418,10 +418,10 @@ test('the main routes pass CRM data to the dashboard, prospect and list pages', 
     const User = {findById:()=>({select:async()=>({firstName:'Sample'})})}
     const prospects=[{_id:prospectA,user:userA,name:'Sample',status:'new'}]
     const Prospect={find:filter=>{assert.equal(filter.user,userA);return {select(){return this},sort(){return this},lean:async()=>prospects}}}
-    const dependencies={'bcrypt':{},'./models/user':User,'./models/prospect':Prospect,'../config/places':()=>{},'mongoose':mongoose,'./audits':{registerRoutes(){}},'markdown-it':Markdown,'./crm':crm}
+    const dependencies={'bcrypt':{},'./models/user':User,'./models/prospect':Prospect,'../config/places':()=>{},'mongoose':mongoose,'./audits':{registerRoutes(){}},'markdown-it':Markdown,'./crm':crm,'./demo':{}}
     vm.runInNewContext(fs.readFileSync(path.join(root,'app/routes.js'),'utf8'),{module:exports,exports:exports.exports,URL,Buffer,require:name=>{assert(name in dependencies,name);return dependencies[name]}})
     const posts=[]
-    exports.exports({get:(url,fn)=>{handlers['GET '+url]=fn},post:(url,fn)=>{posts.push(url);handlers['POST '+url]=fn}})
+    exports.exports({use(){},get:(url,fn)=>{handlers['GET '+url]=fn},post:(url,fn)=>{posts.push(url);handlers['POST '+url]=fn}})
     assert(!posts.includes('/prospects/:id/notes'));assert(!posts.includes('/prospects/:id/status'))
     await handlers['GET /dashboard']({session:{userId:userA},query:{view:'closed'}},response={render(name,data){this.name=name;this.data=data},status(code){this.code=code;return this},send(message){this.message=message},redirect(...args){this.redirected=args}})
     assert.equal(response.name,'dashboard');assert.equal(response.data.today,todayStub);assert.equal(response.data.firstName,'Sample')
