@@ -42,7 +42,8 @@
               <form action="<%= businessPath %>/delete" method="POST" onsubmit="return confirm('Delete this prospect and its timeline, follow-ups and audit? This can\'t be undone.')"><button class="crm-menu-danger" type="submit">Delete prospect</button></form>
             </div>
           </details>
-          <a class="app-primary-link" href="<%= businessPath %>?view=timeline#composer">Log activity</a>
+          <a class="business-secondary-link" href="<%= businessPath %>?view=timeline#composer">Log activity</a>
+          <a class="app-primary-link" href="<%= businessPath %>?view=timeline&amp;draft=1#draft">Draft outreach</a>
         </div>
       </header>
 

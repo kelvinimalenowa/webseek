@@ -26,7 +26,7 @@
       <% priorities.slice(0, 2).forEach((priority, index) => { %><li><span class="overview-num"><%= index + 1 %></span><a href="<%= businessPath %>?view=audit#audit-priority-<%= index %>"><%= priority.title %></a><% if (priority.category) { %><span class="overview-chip"><%= priority.category %></span><% } %></li><% }) %>
     </ol>
     <% } %>
-    <a class="summary-link overview-more" href="<%= businessPath %>?view=audit#audit-report-heading">Full report</a>
+    <div class="overview-actions"><a class="business-secondary-link" href="<%= businessPath %>?view=timeline&amp;draft=1#draft">Draft outreach</a><a class="summary-link" href="<%= businessPath %>?view=audit#audit-report-heading">Full report</a></div>
     <% } else { %>
     <div class="overview-empty"><p>No report yet.</p><% if (websiteUrl) { %><a class="summary-link" href="<%= businessPath %>?view=audit#analysis-heading">Run audit</a><% } %></div>
     <% } %>

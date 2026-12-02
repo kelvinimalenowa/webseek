@@ -7,6 +7,7 @@ const mongoose = require('mongoose')
 const ejs = require('ejs')
 const dates = require('../config/crm-dates')
 const contact = require('../config/contact')
+const outreach = require('../config/outreach')
 const ActivityModel = require('../app/models/activity')
 const TaskModel = require('../app/models/task')
 const root = path.resolve(__dirname, '..')
@@ -16,7 +17,7 @@ const prospectA = '610000000000000000000001', prospectB = '610000000000000000000
 function fixture() {
     let counter = 1
     const db = {
-        users: [{ _id: userA, firstName: 'Sample' }, { _id: userB, firstName: 'Private' }],
+        users: [{ _id: userA, firstName: 'Sample', lastName: 'Sender' }, { _id: userB, firstName: 'Private', lastName: 'User' }],
         prospects: [{ _id: prospectA, user: userA, name: 'Sample <Bakery>', status: 'new', website: 'https://example.com', notes: '<research>', createdAt: new Date('2026-03-10T15:00:00Z'), mobileAnalysis: null, desktopAnalysis: null }, { _id: prospectB, user: userB, name: 'Private business' }],
         activities: [], tasks: []
     }
@@ -118,7 +119,7 @@ function fixture() {
         }
     }
     const module = { exports:{} }
-    const dependencies = { 'mongoose':mongo, '../config/crm-dates':dates, '../config/contact':contact, ...models }
+    const dependencies = { 'mongoose':mongo, '../config/crm-dates':dates, '../config/contact':contact, '../config/outreach':outreach, ...models }
     vm.runInNewContext(fs.readFileSync(path.join(root,'app/crm.js'),'utf8'), {
         module, exports:module.exports, URL, URLSearchParams, Date, Promise, Number, Math, Error,
         require: name => { assert(name in dependencies, name); return dependencies[name] }
@@ -473,4 +474,60 @@ test('the prospects list sorts by next step, counts stages and stays user-scoped
     assert(!html.includes('Date saved'));assert(!html.includes('Visit website'))
     const empty=await ejs.renderFile(path.join(root,'views/prospects.ejs'),{firstName:'Sample',list:await f.crm.prospectsData(userA,'won')},views)
     assert(empty.includes('No prospects in Won.'))
+})
+
+test('the outreach draft uses the top two audit priorities, or falls back cleanly', () => {
+    const audit = { report:{ version:2, topPriorities:[
+        { title:'Speed up the mobile homepage', whyItMatters:'Most visitors arrive on phones. More detail here.' },
+        { title:'Move the order button up.', whyItMatters:'x'.repeat(300) },
+        { title:'Third priority', whyItMatters:'Never shown.' } ] } }
+    let d = outreach.buildOutreachDraft({ prospect:{ name:'Sunrise Bakery', website:'https://www.sunrise.example/menu', contact:{ name:'Maya Chen', email:'maya@sunrise.example' }, websiteAudit:audit }, sender:{ firstName:'Kelvin', lastName:'I' } })
+    assert.equal(d.subject,"Two quick wins for Sunrise Bakery's website");assert.equal(d.to,'maya@sunrise.example')
+    assert(d.body.startsWith('Hi Maya,\n\nI\'m Kelvin, a local web developer. I took a look at sunrise.example'))
+    assert(d.body.includes('1. Speed up the mobile homepage. Most visitors arrive on phones.\n2. Move the order button up. '))
+    assert(!d.body.includes('More detail here'));assert(!d.body.includes('Third priority'));assert(d.body.includes('…'))
+    assert(d.body.endsWith('Thanks,\nKelvin I'));assert(!/—/.test(d.body+d.subject))
+    d = outreach.buildOutreachDraft({ prospect:{ name:'Sunrise Bakery', website:'https://sunrise.example', websiteAudit:{ report:{ version:2, topPriorities:[audit.report.topPriorities[0]] } } } })
+    assert.equal(d.subject,"A quick win for Sunrise Bakery's website");assert(d.body.startsWith('Hi there,'));assert(!d.body.includes('1. '))
+    d = outreach.buildOutreachDraft({ prospect:{ name:'Old Mill', website:'https://oldmill.example' } })
+    assert.equal(d.subject,"Ideas for Old Mill's website");assert.equal(d.hasAudit,false)
+    d = outreach.buildOutreachDraft({ prospect:{ name:'Elm Barbers', website:null } })
+    assert.equal(d.subject,'A website for Elm Barbers');assert(d.body.includes("doesn't have a website listed"));assert.equal(d.hasWebsite,false)
+    assert.equal(outreach.mailtoHref({to:'a@b.co',subject:'Hi & bye',body:'one\ntwo'}),'mailto:a@b.co?subject=Hi%20%26%20bye&body=one%0Atwo')
+})
+
+test('Draft outreach renders on the timeline, and Log as sent records email, follow-up and stage together', async () => {
+    const f=fixture()
+    f.db.prospects[0].contact={name:'Maya <Chen>',email:'maya@example.com'}
+    f.db.prospects[0].websiteAudit={generatedAt:new Date(),report:{version:2,summary:'S',topPriorities:[{title:'Fix <titles>',whyItMatters:'Search engines read them.'}]}}
+    let response=await f.page({draft:'1'})
+    const d=response.data.crm.draft
+    assert.equal(response.data.businessView,'timeline');assert.equal(d.to,'maya@example.com');assert.equal(d.values.stage,'contacted')
+    assert.equal(d.values.followUpDueOn,dates.addDays(dates.today(),4));assert(d.values.body.includes('Hi Maya,'));assert(d.values.body.endsWith('Sample Sender'))
+    assert(d.mailto.startsWith('mailto:maya@example.com?subject='))
+    const html=await ejs.renderFile(path.join(root,'views/business.ejs'),response.data,views)
+    assert(html.includes('id="draft"'));assert(html.includes('Fix &lt;titles&gt;'));assert(!html.includes('Fix <titles>'));assert(html.includes(`/prospects/${prospectA}/outreach`))
+    assert(html.includes('draft=1#draft">Draft outreach'))
+    assert.equal((await f.page()).data.crm.draft,null)
+
+    // Validation keeps the edited text and stays on the draft.
+    response=await f.call('/prospects/:id/outreach',f.req({subject:'',body:'My edited text',logFollowUp:'on',followUpDueOn:'2099-01-01',stage:'contacted'}))
+    assert.equal(response.code,400);assert.equal(response.data.crm.draft.values.body,'My edited text');assert(response.data.crm.draft.error)
+    for (const bad of [{subject:'Two\nlines'},{body:'x'.repeat(4701)},{followUpDueOn:'bad'},{stage:'bogus'}]) {
+        const r=await f.call('/prospects/:id/outreach',f.req({subject:'Hi',body:'Body',logFollowUp:'on',followUpDueOn:'2099-01-01',...bad}));assert.equal(r.code,400,JSON.stringify(bad))
+    }
+    const before=f.db.activities.length
+    response=await f.call('/prospects/:id/outreach',f.req({subject:'Two quick wins',body:'Hi Maya,\r\n\r\nHello.',logFollowUp:'on',followUpDueOn:'2099-01-01',stage:'contacted',user:userB}))
+    assert.equal(response.redirect[0],303);assert.match(response.redirect[1],/notice=outreachLogged/)
+    const email=f.db.activities.find(a=>a.method==='email')
+    assert.equal(email.summary,'Subject: Two quick wins\n\nHi Maya,\n\nHello.');assert.equal(email.user,userA);assert.equal(email.occurredOn,dates.today())
+    assert.equal(f.db.tasks.at(-1).title,'Follow up on outreach email');assert.equal(f.db.tasks.at(-1).dueOn,'2099-01-01')
+    assert.equal(f.db.prospects[0].status,'contacted');assert.equal(f.db.prospects[0].lastContactOn,dates.today())
+    assert.equal(f.db.activities.filter(a=>a.method==='stage').length,1);assert(f.db.activities.length>before)
+    // Unticking the follow-up and keeping the stage logs only the email.
+    const tasks=f.db.tasks.length
+    await f.call('/prospects/:id/outreach',f.req({subject:'Again',body:'Body',followUpDueOn:'2099-01-01',stage:''}))
+    assert.equal(f.db.tasks.length,tasks);assert.equal(f.db.activities.filter(a=>a.method==='stage').length,1)
+    // Other users' prospects are rejected.
+    response=await f.call('/prospects/:id/outreach',f.req({subject:'Hi',body:'Body'},prospectB));assert.equal(response.code,404)
 })

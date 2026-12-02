@@ -5,16 +5,18 @@ const Activity = require('./models/activity')
 const Task = require('./models/task')
 const dates = require('../config/crm-dates')
 const { readContact } = require('../config/contact')
+const outreach = require('../config/outreach')
 
 const STAGES = ['new', 'contacted', 'interested', 'won', 'lost']
 const CONTACT_METHODS = ['email', 'phone', 'meeting', 'other']
 // What a person can write. `stage` entries are only created by changeStage.
 const ENTRY_METHODS = ['note', 'email', 'phone', 'meeting', 'other']
 const FEED_STEP = 20, FEED_MAX = 1000
+const OUTREACH_FOLLOW_UP_DAYS = 4
 const NOTICES = {
     saved: 'Saved.', updated: 'Entry updated.', deleted: 'Entry deleted.',
     taskUpdated: 'Follow-up updated.', taskDeleted: 'Follow-up deleted.',
-    contactSaved: 'Contact saved.', stageSaved: 'Stage updated.'
+    contactSaved: 'Contact saved.', stageSaved: 'Stage updated.', outreachLogged: 'Outreach logged.'
 }
 
 class Conflict extends Error {}
@@ -124,7 +126,7 @@ async function renderBusiness(req, res, options = {}) {
     const prospect = await Prospect.findOne({ _id: req.params.id, user: req.session.userId })
         .select('+desktopAnalysis.screenshot +websiteAudit').lean()
     if (!prospect) return res.status(404).send('Prospect not found.')
-    const user = await User.findById(req.session.userId).select('firstName')
+    const user = await User.findById(req.session.userId).select('firstName lastName')
     if (!user) return res.redirect('/login')
     try {
         const url = new URL(prospect.website)
@@ -163,14 +165,24 @@ async function renderBusiness(req, res, options = {}) {
 
     const currentDay = dates.today()
     const stage = STAGES.includes(prospect.status) ? prospect.status : 'new'
+    let draft = null
+    if (req.query.draft === '1' || options.draftValues) {
+        const built = outreach.buildOutreachDraft({ prospect, sender: { firstName: user.firstName, lastName: user.lastName } })
+        const values = options.draftValues || {
+            subject: built.subject, body: built.body, logFollowUp: true,
+            followUpDueOn: dates.addDays(currentDay, OUTREACH_FOLLOW_UP_DAYS), stage: stage === 'new' ? 'contacted' : ''
+        }
+        draft = { ...built, values, error: options.draftError || '',
+            mailto: outreach.mailtoHref({ to: built.to, subject: values.subject, body: values.body }) }
+    }
     return res.status(options.status || 200).render('business', {
-        firstName: user.firstName, prospect, businessView: businessView(req, options),
+        firstName: user.firstName, prospect, businessView: draft ? 'timeline' : businessView(req, options),
         analysisError: req.query.analysisError === '1',
         auditNotice: typeof req.query.auditNotice === 'string' ? req.query.auditNotice : '',
         auditError: typeof req.query.auditError === 'string' ? req.query.auditError : '',
         formatFindingText: options.formatFindingText,
         crm: {
-            stages: STAGES, stage, entryMethods: ENTRY_METHODS,
+            stages: STAGES, stage, entryMethods: ENTRY_METHODS, draft,
             contactValues: options.contactValues || prospect.contact || { name: '', role: '', email: '', phone: '' },
             contactError: options.contactError || '',
             notice: NOTICES[req.query.notice] || '',
@@ -320,8 +332,20 @@ function registerRoutes(app, formatFindingText) {
         } catch { return res.status(500).send('Couldn\'t update the stage. Try again.') }
     })
 
-    // The composer: one entry, plus an optional follow-up and stage move.
-    // Everything saves together or nothing does.
+    // One entry, plus an optional follow-up and stage move, saved together
+    // or not at all. Used by the composer and by "Log as sent".
+    async function saveEntry(req, prospect, { method, occurredOn, summary, followUp, stage }) {
+        const ids = { prospectId: req.params.id, userId: req.session.userId }
+        const from = STAGES.includes(prospect.status) ? prospect.status : 'new'
+        await inTransaction(async session => {
+            await Activity.create([{ ...ownerFilter(req), method, occurredOn, summary }], { session })
+            if (followUp) await Task.create([{ ...ownerFilter(req), ...followUp }], { session })
+            if (stage) await changeStage(session, { ...ids, from, to: stage })
+            if (CONTACT_METHODS.includes(method)) await refreshLastContact(ids.prospectId, ids.userId, session)
+        })
+    }
+
+    // The composer.
     app.post('/prospects/:id/activities', async (req, res) => {
         try {
             const prospect = await ownedProspect(req, res)
@@ -334,21 +358,46 @@ function registerRoutes(app, formatFindingText) {
                 (values.stage && !STAGES.includes(values.stage) ? 'Choose a valid stage.' : '')
             const retry = (status, message) => render(req, res, { status, entryError: message, entryValues: values, forceView: 'timeline' })
             if (error) return await retry(400, error)
-            const ids = { prospectId: req.params.id, userId: req.session.userId }
-            const from = STAGES.includes(prospect.status) ? prospect.status : 'new'
             try {
-                await inTransaction(async session => {
-                    await Activity.create([{ ...ownerFilter(req), method: values.method, occurredOn: values.occurredOn, summary: values.summary }], { session })
-                    if (wantsFollowUp) await Task.create([{ ...ownerFilter(req), ...followUp }], { session })
-                    if (values.stage) await changeStage(session, { ...ids, from, to: values.stage })
-                    if (CONTACT_METHODS.includes(values.method)) await refreshLastContact(ids.prospectId, ids.userId, session)
-                })
+                await saveEntry(req, prospect, { method: values.method, occurredOn: values.occurredOn, summary: values.summary,
+                    followUp: wantsFollowUp ? followUp : null, stage: values.stage })
             } catch (error) {
                 if (error instanceof Conflict) return await retry(409, 'The stage changed in another tab. Check it and save again.')
                 return await retry(500, 'Couldn\'t save this entry. Try again.')
             }
             return res.redirect(303, timeline(req, { notice: 'saved' }))
         } catch { return res.status(500).send('Couldn\'t save this entry. Try again.') }
+    })
+
+    // "Log as sent" from the outreach draft: records the email in the
+    // timeline, with an optional follow-up and stage move.
+    app.post('/prospects/:id/outreach', async (req, res) => {
+        try {
+            const prospect = await ownedProspect(req, res)
+            if (!prospect) return
+            const values = {
+                subject: text(req.body?.subject), body: typeof req.body?.body === 'string' ? req.body.body.replace(/\r\n/g, '\n').trim() : '',
+                logFollowUp: req.body?.logFollowUp === 'on', followUpDueOn: text(req.body?.followUpDueOn), stage: text(req.body?.stage)
+            }
+            const error =
+                !values.subject || values.subject.length > 200 || /[\r\n]/.test(values.subject) ? 'Add a subject, up to 200 characters.' :
+                !values.body || values.body.length > 4700 ? 'Write a message, up to 4,700 characters.' :
+                values.logFollowUp && !dates.isCalendarDate(values.followUpDueOn) ? 'Choose a follow-up date.' :
+                values.stage && !STAGES.includes(values.stage) ? 'Choose a valid stage.' : ''
+            const retry = (status, message) => render(req, res, { status, draftValues: values, draftError: message })
+            if (error) return await retry(400, error)
+            try {
+                await saveEntry(req, prospect, {
+                    method: 'email', occurredOn: dates.today(), summary: `Subject: ${values.subject}\n\n${values.body}`,
+                    followUp: values.logFollowUp ? { title: 'Follow up on outreach email', dueOn: values.followUpDueOn } : null,
+                    stage: values.stage
+                })
+            } catch (error) {
+                if (error instanceof Conflict) return await retry(409, 'The stage changed in another tab. Check it and log again.')
+                return await retry(500, 'Couldn\'t log this email. Try again.')
+            }
+            return res.redirect(303, timeline(req, { notice: 'outreachLogged' }))
+        } catch { return res.status(500).send('Couldn\'t log this email. Try again.') }
     })
 
     app.post('/prospects/:id/activities/:activityId/edit', async (req, res) => {

@@ -16,6 +16,42 @@
   <% if (crm.deleteError) { %><p class="crm-error" role="alert"><%= crm.deleteError %></p><% } %>
   <% if (crm.taskError) { %><p class="crm-error" role="alert"><%= crm.taskError %></p><% } %>
 
+  <% if (crm.draft) { const d = crm.draft %>
+  <section class="draft" id="draft" aria-labelledby="draft-heading">
+    <header class="draft-head">
+      <h3 id="draft-heading">Draft outreach</h3>
+      <a class="summary-link" href="<%= businessPath %>?view=timeline">Close</a>
+    </header>
+    <% if (d.error) { %><p class="crm-error" id="draft-error" role="alert"><%= d.error %></p><% } %>
+    <p class="draft-to"><span>To</span><% if (d.to) { %><%= d.to %><% } else { %><span class="draft-muted">No email saved.</span> <a class="summary-link" href="<%= businessPath %>?view=overview#summary-contact">Add contact</a><% } %></p>
+    <% if (!d.hasWebsite) { %><p class="draft-note">No website listed, so this pitches a new site.</p>
+    <% } else if (!d.hasAudit) { %><p class="draft-note">No audit yet. <a class="summary-link" href="<%= businessPath %>?view=audit#analysis-heading">Run one</a> to add specific findings.</p>
+    <% } else if (!d.priorityCount) { %><p class="draft-note">The audit found no priorities, so this uses a general pitch.</p><% } %>
+    <form class="draft-form" action="<%= businessPath %>/outreach" method="POST" data-draft data-to="<%= d.to %>" <%- d.error ? 'aria-describedby="draft-error"' : '' %>>
+      <div><label for="draft-subject">Subject</label><input id="draft-subject" name="subject" type="text" maxlength="200" value="<%= d.values.subject %>" required></div>
+      <div><label for="draft-body">Message</label><textarea id="draft-body" name="body" rows="14" maxlength="4700" required><%= d.values.body %></textarea></div>
+      <div class="draft-send">
+        <a class="business-secondary-link" href="<%= d.mailto %>" data-draft-mailto>Open in email app</a>
+        <button class="business-secondary-link" type="button" data-draft-copy hidden>Copy</button>
+        <span class="draft-copied" role="status" data-draft-status></span>
+      </div>
+      <fieldset class="draft-log">
+        <legend>After you send it</legend>
+        <div class="draft-log-row">
+          <label class="draft-check"><input type="checkbox" name="logFollowUp" <%= d.values.logFollowUp ? 'checked' : '' %>> Follow up on</label>
+          <label class="app-sr-only" for="draft-follow-up">Follow-up date</label><input id="draft-follow-up" name="followUpDueOn" type="date" value="<%= d.values.followUpDueOn %>">
+          <label class="app-sr-only" for="draft-stage">Stage</label>
+          <select id="draft-stage" name="stage">
+            <option value="">Keep <%= stageLabel(crm.stage) %></option>
+            <% crm.stages.filter(stage => stage !== crm.stage).forEach(stage => { %><option value="<%= stage %>" <%= d.values.stage === stage ? 'selected' : '' %>>Move to <%= stageLabel(stage) %></option><% }) %>
+          </select>
+          <button class="app-primary-link" type="submit">Log as sent</button>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+  <% } %>
+
   <% if (crm.activityEdit) { %>
   <section class="crm-activity-editor" id="activity-editor" aria-labelledby="activity-editor-heading">
     <h3 id="activity-editor-heading">Edit entry</h3>

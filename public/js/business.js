@@ -52,7 +52,7 @@
         const current = new URL(window.location.href)
         if (url.origin !== current.origin || url.pathname !== current.pathname) return
         // These need fresh records from the server.
-        for (const key of ['show', 'editActivity', 'editTask']) {
+        for (const key of ['show', 'editActivity', 'editTask', 'draft']) {
             if (url.searchParams.get(key) !== current.searchParams.get(key)) return
         }
         const target = hashTarget(url)
@@ -109,6 +109,33 @@
     }
     form.addEventListener('change', event => { if (event.target.name === 'method') suggest() })
     suggest()
+})();
+
+// Outreach draft: keep "Open in email app" in step with edits, and offer Copy.
+;(() => {
+    const form = document.querySelector('[data-draft]')
+    if (!form) return
+    const subject = form.querySelector('[name="subject"]')
+    const body = form.querySelector('[name="body"]')
+    const mailto = form.querySelector('[data-draft-mailto]')
+    const copy = form.querySelector('[data-draft-copy]')
+    const status = form.querySelector('[data-draft-status]')
+    const to = encodeURIComponent(form.dataset.to || '').replace(/%40/g, '@')
+    const update = () => {
+        mailto.href = `mailto:${to}?subject=${encodeURIComponent(subject.value)}&body=${encodeURIComponent(body.value)}`
+    }
+    subject.addEventListener('input', update)
+    body.addEventListener('input', update)
+    if (navigator.clipboard?.writeText) {
+        copy.hidden = false
+        copy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(`Subject: ${subject.value}\n\n${body.value}`)
+                status.textContent = 'Copied.'
+            } catch { status.textContent = 'Couldn\'t copy. Select the text instead.' }
+            setTimeout(() => { status.textContent = '' }, 2500)
+        })
+    }
 })();
 
 // Native details menus work without JS; these enhancements close other menus,
