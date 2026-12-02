@@ -1,4 +1,14 @@
 const mongoose = require('mongoose')
+const websiteAuditSchema = require('./website-audit')
+const contact = require('../../config/contact')
+
+// One optional contact per saved business. Existing prospects need no migration.
+const contactSchema = new mongoose.Schema({
+    name: { type:String, trim:true, maxlength:contact.LIMITS.name, default:'', validate:contact.singleLine },
+    role: { type:String, trim:true, maxlength:contact.LIMITS.role, default:'', validate:contact.singleLine },
+    email: { type:String, trim:true, maxlength:contact.LIMITS.email, default:'', validate:contact.validEmail },
+    phone: { type:String, trim:true, maxlength:contact.LIMITS.phone, default:'', validate:contact.validPhone }
+}, { _id:false })
 
 const prospectSchema = new mongoose.Schema({
     user: {
@@ -34,6 +44,8 @@ const prospectSchema = new mongoose.Schema({
         default: null,
         trim: true
     },
+
+    contact: { type:contactSchema, default:undefined },
 
     notes: {
         type: String,
@@ -86,6 +98,12 @@ const prospectSchema = new mongoose.Schema({
     },
 
     desktopAnalysis: {
+        screenshot: {
+            type: String,
+            default: null,
+            maxlength: 750000,
+            select: false
+        },
         performance: {
             type: Number,
             min: 0,
@@ -121,6 +139,13 @@ const prospectSchema = new mongoose.Schema({
             type: Date,
             default: null
         }
+    },
+
+    // Reports/evidence are loaded explicitly only on an individual business page.
+    websiteAudit: { type: websiteAuditSchema, default: undefined, select: false },
+    auditRun: {
+        type: new mongoose.Schema({ token: { type: String, required: true, maxlength: 100 }, expiresAt: { type: Date, required: true } }, { _id: false }),
+        default: undefined, select: false
     },
 
     createdAt: {

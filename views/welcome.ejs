@@ -1,26 +1,110 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome to WebSeek</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSeek | Find your next client</title>
+  <meta name="description" content="Discover local businesses, analyze their websites, and organize your next freelance web development opportunity with WebSeek.">
+  <link rel="stylesheet" href="/css/auth.css">
+  <script src="/js/auth.js" defer></script>
 </head>
 
-<body>
-  <main class="auth-page">
-    <section class="auth-card" aria-labelledby="welcome-heading">
-      <span class="brand">WebSeek</span>
+<body class="welcome-page">
+  <%
+    const selectedAuth = typeof activeAuth === 'string' && activeAuth === 'signup' ? 'signup' : 'login'
+    const values = typeof formValues === 'object' && formValues ? formValues : {}
+    const error = typeof authError === 'string' ? authError : ''
+    const created = typeof accountCreated === 'boolean' && accountCreated
+  %>
+  <header class="welcome-header">
+    <a class="welcome-brand" href="/" aria-label="WebSeek home">WebSeek</a>
+    <span>A workspace for freelance web developers</span>
+  </header>
 
-      <h1 id="welcome-heading">Find your next client.</h1>
-      <p>
-        Discover local businesses, explore website improvement
-        opportunities, and manage your prospects in one place.
-      </p>
+  <main class="welcome-main">
+    <section class="welcome-overview" aria-labelledby="welcome-heading">
+      <p class="welcome-eyebrow">FIND OPPORTUNITIES. BUILD CONNECTIONS.</p>
+      <h1 id="welcome-heading">Your next client <br>could be right <br><span>around the corner.</span></h1>
+      <p class="welcome-description">WebSeek helps freelance web developers find local businesses, explore website improvement opportunities, and keep track of potential clients in one place.</p>
 
-      <a href="/signup" class="button primary">Create an account</a>
-      <a href="/login" class="button">Log in</a>
+      <div class="welcome-features">
+        <section>
+          <h2>Discover businesses</h2>
+          <p>Search by location and industry to find businesses worth a closer look.</p>
+        </section>
+        <section>
+          <h2>Understand their websites</h2>
+          <p>Review mobile and desktop performance, SEO, and accessibility findings.</p>
+        </section>
+        <section>
+          <h2>Keep your research together</h2>
+          <p>Save prospects, write notes, and track where each opportunity stands.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="welcome-account" id="account" aria-label="Your WebSeek account">
+      <nav class="auth-tabs" aria-label="Account options">
+        <a id="login-tab" class="auth-tab" href="/?auth=login#account" data-auth-tab="login" aria-current="<%= selectedAuth === 'login' ? 'true' : 'false' %>">Log in</a>
+        <a id="signup-tab" class="auth-tab" href="/?auth=signup#account" data-auth-tab="signup" aria-current="<%= selectedAuth === 'signup' ? 'true' : 'false' %>">Sign up</a>
+      </nav>
+
+      <div class="auth-card">
+        <div id="login-panel" data-auth-panel="login" <%= selectedAuth !== 'login' ? 'hidden' : '' %>>
+          <h2 class="auth-title">Log in</h2>
+          <% if (error && selectedAuth === 'login') { %>
+          <p class="auth-notice auth-error" role="alert"><%= error %></p>
+          <% } %>
+          <% if (created && !error) { %>
+          <p class="auth-notice" role="status">Your account is ready. Log in to get started.</p>
+          <% } %>
+          <form class="auth-form" action="/login" method="POST">
+            <div class="auth-field">
+              <label for="login-email">Email</label>
+              <input type="email" id="login-email" name="email" autocomplete="email" placeholder="your@email.com" value="<%= selectedAuth === 'login' ? values.email || '' : '' %>" required>
+            </div>
+            <div class="auth-field">
+              <label for="login-password">Password</label>
+              <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="••••••••" required>
+            </div>
+            <button class="auth-submit" type="submit">Sign in</button>
+          </form>
+          <p class="auth-footer">Don't have an account? <a href="/?auth=signup#account" data-auth-switch="signup">Sign up</a></p>
+        </div>
+
+        <div id="signup-panel" data-auth-panel="signup" <%= selectedAuth !== 'signup' ? 'hidden' : '' %>>
+          <h2 class="auth-title">Sign up</h2>
+          <% if (error && selectedAuth === 'signup') { %>
+          <p class="auth-notice auth-error" role="alert"><%= error %></p>
+          <% } %>
+          <form class="auth-form auth-form--signup" action="/signup" method="POST">
+            <div class="auth-field">
+              <label for="signup-firstName">First name</label>
+              <input type="text" id="signup-firstName" name="firstName" autocomplete="given-name" value="<%= selectedAuth === 'signup' ? values.firstName || '' : '' %>" required>
+            </div>
+            <div class="auth-field">
+              <label for="signup-lastName">Last name</label>
+              <input type="text" id="signup-lastName" name="lastName" autocomplete="family-name" value="<%= selectedAuth === 'signup' ? values.lastName || '' : '' %>" required>
+            </div>
+            <div class="auth-field auth-field--wide">
+              <label for="signup-email">Email</label>
+              <input type="email" id="signup-email" name="email" autocomplete="email" placeholder="your@email.com" value="<%= selectedAuth === 'signup' ? values.email || '' : '' %>" required>
+            </div>
+            <div class="auth-field">
+              <label for="signup-password">Password</label>
+              <input type="password" id="signup-password" name="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required>
+              <p class="auth-field-help" id="password-help">Use at least 8 characters.</p>
+            </div>
+            <div class="auth-field">
+              <label for="signup-confirmPassword">Confirm password</label>
+              <input type="password" id="signup-confirmPassword" name="confirmPassword" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button class="auth-submit" type="submit">Create account</button>
+          </form>
+          <p class="auth-footer">Already have an account? <a href="/?auth=login#account" data-auth-switch="login">Log in</a></p>
+        </div>
+      </div>
     </section>
   </main>
 </body>

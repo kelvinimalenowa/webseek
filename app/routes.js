@@ -3,8 +3,9 @@ const User = require('./models/user')
 const Prospect = require('./models/prospect')
 const searchBusinesses = require('../config/places')
 const mongoose = require('mongoose')
-const analyzeWebsite = require('../config/pagespeed')
+const audits = require('./audits')
 const MarkdownIt = require('markdown-it')
+const crm = require('./crm')
 
 // converting improvement recommendations to markdown
 const findingMarkdown = new MarkdownIt({
@@ -33,22 +34,45 @@ function getWebsiteUrl(value) {
     }
 }
 
+// Render both authentication options on the welcome page.
+function renderWelcome(res, options = {}) {
+    return res.status(options.status || 200).render('welcome', {
+        activeAuth: options.activeAuth === 'signup' ? 'signup' : 'login',
+        authError: options.error || '',
+        accountCreated: options.accountCreated === true,
+        formValues: {
+            firstName: typeof options.values?.firstName === 'string' ? options.values.firstName.trim() : '',
+            lastName: typeof options.values?.lastName === 'string' ? options.values.lastName.trim() : '',
+            email: typeof options.values?.email === 'string' ? options.values.email.trim() : ''
+        }
+    })
+}
+
 module.exports = function (app) {
+    crm.registerRoutes(app, formatFindingText)
+    audits.registerRoutes(app)
+
     app.get('/', (req, res) => {
-        res.render('welcome')
+        return renderWelcome(res, {
+            activeAuth: req.query.auth,
+            accountCreated: req.query.created === '1'
+        })
     })
 
     //logging in
     app.get('/login', (req, res) => {
-        res.render('login')
+        return res.redirect('/?auth=login#account')
     })
 
     //authenticating user login
     app.post('/login', async (req, res) => {
-        const { email, password } = req.body
+        const { email, password } = req.body || {}
+        const fail = (status, error) => renderWelcome(res, {
+            status: status, activeAuth: 'login', error: error, values: { email: email }
+        })
 
         if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
-            return res.status(400).send('Please enter your email and password.')
+            return fail(400, 'Please enter your email and password.')
         }
 
         try {
@@ -57,32 +81,32 @@ module.exports = function (app) {
             })
 
             if (!user) {
-                return res.status(401).send('Incorrect email or password.')
+                return fail(401, 'Incorrect email or password.')
             }
 
             const passwordMatches = await bcrypt.compare(password, user.password)
 
             if (!passwordMatches) {
-                return res.status(401).send('Incorrect email or password.')
+                return fail(401, 'Incorrect email or password.')
             }
 
             req.session.regenerate(err => {
                 if (err) {
-                    return res.status(500).send('Unable to log in. Please try again.')
+                    return fail(500, 'Unable to log in. Please try again.')
                 }
 
                 req.session.userId = user._id.toString()
 
                 req.session.save(err => {
                     if (err) {
-                        return res.status(500).send('Unable to log in. Please try again.')
+                        return fail(500, 'Unable to log in. Please try again.')
                     }
 
                     return res.redirect('/dashboard')
                 })
             })
         } catch (err) {
-            return res.status(500).send('Unable to log in. Please try again.')
+            return fail(500, 'Unable to log in. Please try again.')
         }
     })
 
@@ -99,7 +123,7 @@ module.exports = function (app) {
     })
 
     app.get('/signup', (req, res) => {
-        res.render('signup')
+        return res.redirect('/?auth=signup#account')
     })
 
     //displaying dashboard, loads users name and contact counts
@@ -119,7 +143,7 @@ module.exports = function (app) {
             const prospects = await Prospect.find({
                 user: req.session.userId
             })
-                .select('name industry location status createdAt')
+                .select('name industry location website status createdAt')
                 .sort({ createdAt: -1, _id: -1 })
                 .lean()
 
@@ -131,15 +155,27 @@ module.exports = function (app) {
                 lost: 0
             }
 
+            const pipelineGroups = { new: [], contacted: [], interested: [], won: [], lost: [] }
+
             prospects.forEach(prospect => {
                 const status = prospect.status || 'new'
 
                 if (Object.hasOwn(statusCounts, status)) {
                     statusCounts[status] += 1
+                    pipelineGroups[status].push(prospect)
                 }
             })
 
+            const dashboardView = ['pipeline', 'recent', 'closed'].includes(req.query.view)
+                ? req.query.view
+                : 'pipeline'
+
+            const followups = await crm.dashboardData(req.session.userId)
+
             res.render('dashboard', {
+                followups: followups,
+                dashboardView: dashboardView,
+                pipelineGroups: pipelineGroups,
                 firstName: user.firstName,
                 totalProspects: prospects.length,
                 statusCounts: statusCounts,
@@ -267,123 +303,16 @@ module.exports = function (app) {
         }
     })
 
-    // loading individual prospect
+    // Business information, analysis, activities, and follow-ups.
     app.get('/prospects/:id', async (req, res) => {
-        if (!req.session.userId) {
-            return res.redirect('/login')
-        }
-
-        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
-            return res.status(404).send('Prospect not found.')
-        }
-
         try {
-            const prospect = await Prospect.findOne({
-                _id: req.params.id,
-                user: req.session.userId
-            }).lean()
-
-            if (!prospect) {
-                return res.status(404).send('Prospect not found.')
-            }
-
-            const user = await User.findById(req.session.userId)
-                .select('firstName')
-
-            if (!user) {
-                return res.redirect('/login')
-            }
-
-            prospect.website = getWebsiteUrl(prospect.website)
-
-            res.render('business', {
-                firstName: user.firstName,
-                prospect: prospect,
-                notesSaved: req.query.notesSaved === '1',
-                analysisError: req.query.analysisError === '1',
-                formatFindingText: formatFindingText
-            })
+            return await crm.renderBusiness(req, res, { formatFindingText })
         } catch (err) {
             return res.status(500).send('Unable to load this prospect.')
         }
     })
 
-    // post route for site analysis
-    app.post('/prospects/:id/analyze/', async (req, res) => {
-        if (!req.session.userId) {
-            return res.redirect('/login')
-        }
-
-        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
-            return res.status(404).send('Prospect not found.')
-        }
-
-        try {
-            const prospect = await Prospect.findOne({
-                _id: req.params.id,
-                user: req.session.userId
-            }).lean()
-
-            if (!prospect) {
-                return res.status(404).send('Prospect not found.')
-            }
-
-            const website = getWebsiteUrl(prospect.website)
-
-            if (!website) {
-                return res.status(400).send(
-                    'No website is listed for this prospect to analyze.'
-                )
-            }
-
-            const [mobileAnalysis, desktopAnalysis] = await Promise.all([
-                analyzeWebsite(website, 'mobile'),
-                analyzeWebsite(website, 'desktop')
-            ])
-
-            const updated = await Prospect.findOneAndUpdate(
-                {
-                    _id: prospect._id,
-                    user: req.session.userId
-                },
-                {
-                    $set: {
-                        'mobileAnalysis.performance': mobileAnalysis.performance,
-                        'mobileAnalysis.seo': mobileAnalysis.seo,
-                        'mobileAnalysis.accessibility': mobileAnalysis.accessibility,
-                        'mobileAnalysis.analyzedAt': mobileAnalysis.analyzedAt,
-                        'mobileAnalysis.findings': mobileAnalysis.findings,
-
-                        'desktopAnalysis.performance': desktopAnalysis.performance,
-                        'desktopAnalysis.seo': desktopAnalysis.seo,
-                        'desktopAnalysis.accessibility': desktopAnalysis.accessibility,
-                        'desktopAnalysis.analyzedAt': desktopAnalysis.analyzedAt,
-                        'desktopAnalysis.findings': desktopAnalysis.findings,
-                    }
-                },
-                {
-                    returnDocument: 'after',
-                    runValidators: true
-                }
-            )
-
-            if (!updated) {
-                return res.status(404).send('Prospect not found.')
-            }
-
-            return res.redirect(
-                303,
-                `/prospects/${prospect._id}#analysis-heading`
-            )
-        } catch (err) {
-            console.error('Website analysis failed:', err.message)
-
-            return res.redirect(
-                303,
-                `/prospects/${req.params.id}?analysisError=1#analysis-heading`
-            )
-        }
-    })
+    // Website report generation is registered in app/audits.js.
 
     // saving attached notes for businesses
     app.post('/prospects/:id/notes', async (req, res) => {
@@ -493,12 +422,9 @@ module.exports = function (app) {
         }
 
         try {
-            const prospect = await Prospect.findOneAndDelete({
-                _id: req.params.id,
-                user: req.session.userId
-            })
+            const deleted = await crm.deleteProspect(req.params.id, req.session.userId)
 
-            if (!prospect) {
+            if (!deleted) {
                 return res.status(404).send('Prospect not found.')
             }
 
@@ -560,25 +486,27 @@ module.exports = function (app) {
 
     //sending signup data
     app.post('/signup', async (req, res) => {
-        const { firstName, lastName, email, password, confirmPassword } = req.body
+        const { firstName, lastName, email, password, confirmPassword } = req.body || {}
+        const fail = (status, error) => renderWelcome(res, {
+            status: status, activeAuth: 'signup', error: error,
+            values: { firstName: firstName, lastName: lastName, email: email }
+        })
         const fields = [firstName, lastName, email, password, confirmPassword]
         if (fields.some(value => typeof value !== 'string' || !value.trim())) {
-            return res.status(400).send('Please fill out all fields.')
+            return fail(400, 'Please fill out all fields.')
         }
 
         if (password !== confirmPassword) {
-            return res.status(400).send('Passwords do not match.')
+            return fail(400, 'Passwords do not match.')
         }
 
         if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
-            return res.status(400).send(
-                'Use at least 8 characters and no more than 72 bytes for your password.'
-            )
+            return fail(400, 'Use at least 8 characters and no more than 72 bytes for your password.')
         }
 
         const normalizedEmail = email.trim().toLowerCase()
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            return res.status(400).send('Please enter a valid email address.')
+            return fail(400, 'Please enter a valid email address.')
         }
 
         try {
@@ -587,7 +515,7 @@ module.exports = function (app) {
             })
 
             if (existingUser) {
-                return res.status(409).send('An account with this email already exists.')
+                return fail(409, 'An account with this email already exists.')
             }
 
             const hashedPassword = await bcrypt.hash(password, 12)
@@ -598,13 +526,13 @@ module.exports = function (app) {
                 password: hashedPassword
             })
 
-            return res.redirect('/login')
+            return res.redirect(303, '/?auth=login&created=1#account')
         } catch (err) {
             if (err.code === 11000) {
-                return res.status(409).send('An account with these details already exists.')
+                return fail(409, 'An account with these details already exists.')
             }
 
-            return res.status(500).send('Unable to create your account. Please try again.')
+            return fail(500, 'Unable to create your account. Please try again.')
         }
     })
 }

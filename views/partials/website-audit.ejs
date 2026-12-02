@@ -1,0 +1,109 @@
+<%
+  const audit = prospect.websiteAudit
+  const hasAudit = audit?.report?.version === 2 && Array.isArray(audit.facts)
+  const labels = { messaging: 'Messaging & positioning', trust: 'Trust & reassurance', conversion: 'Customer actions', seo: 'SEO fundamentals', performance: 'Performance', accessibility: 'Accessibility' }
+  const statuses = { working: 'Strengths observed', opportunity: 'Opportunity', mixed: 'Strengths & opportunities', not_assessed: 'Not assessed' }
+  const dateLabel = value => { const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' ET' }
+%>
+<section class="app-panel audit-report" aria-labelledby="audit-report-heading">
+  <% if (!hasAudit) { %>
+  <span class="audit-eyebrow">Website research</span>
+  <h3 id="audit-report-heading">No website report saved yet</h3>
+  <p class="business-help"><%= prospect.website ? 'Generate a report to review the homepage, identify supported opportunities, and prepare for outreach.' : 'A listed website is needed to generate a website report.' %></p>
+  <% } else { %>
+  <% const report = audit.report %>
+  <header class="audit-heading">
+    <div><span class="audit-eyebrow">Website research</span><h3 id="audit-report-heading">Website opportunity report</h3></div>
+  </header>
+  <p class="audit-meta">Report updated <%= dateLabel(audit.generatedAt) %></p>
+  <p class="audit-summary"><%= report.summary %></p>
+  <p class="audit-review-note">Review the supporting facts and confirm business details before using recommendations in a pitch. Labels reflect this report's observations, not a verified overall rating.</p>
+
+  <section class="audit-priorities" aria-labelledby="audit-priorities-heading">
+    <div class="audit-subheading"><h4 id="audit-priorities-heading">Top Priorities</h4><span><%= report.topPriorities.length %> supported <%= report.topPriorities.length === 1 ? 'opportunity' : 'opportunities' %></span></div>
+    <% if (!report.topPriorities.length) { %>
+    <p class="audit-empty">No supported priorities were identified within the evidence collected. That does not establish that the entire website is issue-free.</p>
+    <% } else { %>
+    <ol class="audit-priority-list">
+      <% report.topPriorities.forEach((priority, index) => { %>
+      <li>
+        <details class="audit-priority" id="audit-priority-<%= index %>">
+          <summary>
+            <span class="audit-number" aria-hidden="true"><%= String(index + 1).padStart(2, '0') %></span>
+            <span class="audit-priority-title"><span class="audit-eyebrow"><%= labels[priority.category] %></span><strong><%= priority.title %></strong></span>
+          </summary>
+          <div class="audit-priority-detail">
+          <h5>Suggested work</h5>
+          <p class="audit-recommendation"><%= priority.recommendation %></p>
+            <dl><div><dt>What was observed</dt><dd><%= priority.finding %></dd></div>
+              <div><dt>Why it may matter</dt><dd><%= priority.whyItMatters %></dd></div></dl>
+            <div class="audit-refs"><span>Evidence</span><% priority.evidenceIds.forEach(id => { %><a href="#audit-fact-<%= id %>" data-audit-evidence><%= id %></a><% }) %></div>
+          <% if (['seo','accessibility'].includes(priority.category) && [prospect.mobileAnalysis,prospect.desktopAnalysis].some(measurement => measurement?.findings?.some(finding => finding.category === priority.category))) { %>
+          <a class="audit-related-findings" href="#lighthouse-<%= priority.category %>">Related <%= priority.category === 'seo' ? 'SEO' : 'accessibility' %> Lighthouse findings</a>
+          <% } %>
+          </div>
+        </details>
+      </li>
+      <% }) %>
+    </ol>
+    <% } %>
+  </section>
+
+  <% if (report.strengths.length) { %>
+  <details class="audit-strengths">
+    <summary>What's already working · <%= report.strengths.length %> strengths</summary>
+    <ul><% report.strengths.forEach(strength => { %><li><p><%= strength.finding %></p><div class="audit-refs"><% strength.evidenceIds.forEach(id => { %><a href="#audit-fact-<%= id %>" data-audit-evidence><%= id %></a><% }) %></div></li><% }) %></ul>
+  </details>
+  <% } %>
+
+  <section class="audit-categories" aria-labelledby="audit-categories-heading">
+    <h4 id="audit-categories-heading">Category assessments</h4>
+    <% report.sections.forEach(section => { %>
+    <%
+      const categoryStrengths = report.strengths.filter(strength => strength.category === section.category)
+      const categoryPriorities = report.topPriorities.map((priority,index) => ({...priority,index})).filter(priority => priority.category === section.category)
+    %>
+    <details class="audit-category" data-audit-status="<%= section.status %>">
+      <summary><span><%= labels[section.category] %></span><span class="audit-status"><%= statuses[section.status] %></span></summary>
+      <div class="audit-category-body">
+        <% if (section.status === 'working') { %>
+        <div class="audit-category-point audit-category-point--strength"><h5>Strengths observed</h5><p><%= section.observation %></p></div>
+        <% } else if (section.status === 'mixed') { %>
+        <div class="audit-category-balance">
+          <section class="audit-category-point audit-category-point--strength">
+            <h5>Strengths</h5>
+            <% if (categoryStrengths.length) { %>
+            <ul><% categoryStrengths.forEach(strength => { %><li><p><%= strength.finding %></p><div class="audit-refs"><% strength.evidenceIds.forEach(id => { %><a href="#audit-fact-<%= id %>" data-audit-evidence><%= id %></a><% }) %></div></li><% }) %></ul>
+            <% } else { %><p>Positive signals are described in the category context.</p><a href="#audit-category-context-<%= section.category %>" class="audit-context-link">Read category context</a><% } %>
+          </section>
+          <section class="audit-category-point audit-category-point--opportunity">
+            <h5>Opportunities</h5>
+            <% if (categoryPriorities.length) { %>
+            <ul><% categoryPriorities.forEach(priority => { %><li><p><%= priority.recommendation %></p><a href="#audit-priority-<%= priority.index %>" class="audit-context-link">View priority details</a></li><% }) %></ul>
+            <% } else { %><p>Potential improvements are described in the category context.</p><a href="#audit-category-context-<%= section.category %>" class="audit-context-link">Read category context</a><% } %>
+          </section>
+        </div>
+        <details class="audit-category-context" id="audit-category-context-<%= section.category %>"><summary>Category context</summary><h5>What was observed</h5><p><%= section.observation %></p><h5>What it suggests</h5><p><%= section.assessment %></p></details>
+        <% } else if (section.status === 'opportunity') { %>
+        <h5>What was observed</h5><p><%= section.observation %></p>
+        <div class="audit-category-point audit-category-point--opportunity"><h5>Opportunity for improvement</h5><p><%= section.assessment %></p></div>
+        <% } else { %>
+        <h5>What was observed</h5><p><%= section.observation %></p><h5>Further review</h5><p><%= section.assessment %></p>
+        <% } %>
+        <div class="audit-refs"><span>Evidence</span><% if (!section.evidenceIds.length) { %><span>Insufficient evidence</span><% } %><% section.evidenceIds.forEach(id => { %><a href="#audit-fact-<%= id %>" data-audit-evidence><%= id %></a><% }) %></div>
+      </div>
+    </details>
+    <% }) %>
+  </section>
+
+  <details class="audit-support"><summary>Inspection scope & review notes</summary>
+    <p class="audit-meta">Homepage evidence collected: <%= dateLabel(audit.collectedAt) %>.</p>
+    <ul><% [...report.limitations, ...report.reviewWarnings, ...audit.warnings].forEach(note => { %><li><%= note %></li><% }) %></ul>
+  </details>
+  <details class="audit-support" id="audit-evidence"><summary>Supporting evidence <span><%= audit.facts.length %> facts</span></summary>
+    <p class="business-help">These are the saved source facts used for this report. Review whether each citation supports the full statement.</p>
+    <ol class="audit-fact-list"><% audit.facts.forEach(fact => { %><li id="audit-fact-<%= fact.id %>" tabindex="-1"><strong><%= fact.id %></strong><p><%= fact.text %></p></li><% }) %></ol>
+  </details>
+  <% } %>
+</section>
+

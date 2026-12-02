@@ -6,117 +6,162 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard | WebSeek</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="/css/crm.css">
+  <script src="/js/dashboard.js" defer></script>
 </head>
 
-<body class="app-page">
+<body class="app-page dashboard-page">
   <a class="app-skip-link" href="#app-content">Skip to content</a>
-  <% const displayName = firstName.trim() || 'there' %>
-
+  <%
+    const displayName = firstName.trim() || 'there'
+    const activeCount = statusCounts.new + statusCounts.contacted + statusCounts.interested
+    const closedCount = statusCounts.won + statusCounts.lost
+    const stages = [
+      { key: 'new', label: 'New', description: 'Ready for a closer look' },
+      { key: 'contacted', label: 'Contacted', description: 'A conversation has started' },
+      { key: 'interested', label: 'Interested', description: 'An opportunity to explore' },
+      { key: 'won', label: 'Won', description: 'Work you have secured' },
+      { key: 'lost', label: 'Lost', description: 'Opportunities that did not progress' }
+    ]
+    const views = [
+      { key: 'pipeline', label: 'Pipeline', count: activeCount },
+      { key: 'recent', label: 'Recently saved', count: recentProspects.length },
+      { key: 'closed', label: 'Closed', count: closedCount }
+    ]
+  %>
   <div class="app-shell">
     <%- include('partials/sidebar', { activePage: 'dashboard' }) %>
 
-    <main class="app-content" id="app-content" tabindex="-1">
-      <p class="app-page-label">Dashboard</p>
-
-      <header class="app-page-heading">
-        <div>
-          <h1>Welcome back, <%= displayName %>.</h1>
-          <p>Here’s where your prospects stand.</p>
+    <main class="dashboard-workspace" id="app-content" tabindex="-1">
+      <header class="dashboard-header">
+        <div class="dashboard-topline"><span>Workspace / Dashboard</span><span>Welcome back, <%= displayName %>.</span></div>
+        <div class="dashboard-title-row">
+          <div>
+            <h1>Your prospect workspace</h1>
+            <p>Keep the next opportunity in view.</p>
+          </div>
+          <a class="app-primary-link" href="/discover">Find businesses</a>
         </div>
-        <a class="app-primary-link" href="/discover">Find businesses <span aria-hidden="true">↗</span></a>
+        <nav class="dashboard-tabs" aria-label="Dashboard views">
+          <% views.forEach(view => { %>
+          <a id="dashboard-tab-<%= view.key %>" href="/dashboard?view=<%= view.key %>" data-dashboard-tab="<%= view.key %>" aria-current="<%= dashboardView === view.key ? 'page' : 'false' %>"><%= view.label %><span><%= view.count %></span></a>
+          <% }) %>
+        </nav>
       </header>
 
-      <section aria-labelledby="overview-heading">
-        <h2 id="overview-heading" class="app-sr-only">Prospect overview</h2>
-        <div class="app-summary">
-          <% const stages = [
-            { key: 'new', label: 'New' },
-            { key: 'contacted', label: 'Contacted' },
-            { key: 'interested', label: 'Interested' }
-          ] %>
-          <% stages.forEach(stage => { %>
-          <a class="app-summary-card app-summary-card--<%= stage.key %>" href="/prospects?status=<%= stage.key %>">
-            <span class="app-summary-label"><%= stage.label %></span>
-            <span class="app-summary-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" focusable="false">
-                <% if (stage.key === 'new') { %>
-                <path d="M12 5v14M5 12h14"></path>
-                <% } else if (stage.key === 'contacted') { %>
-                <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"></path>
-                <path d="M7 9h10M7 13h6"></path>
-                <% } else { %>
-                <path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"></path>
-                <path d="M12 9v6"></path>
-                <% } %>
-              </svg>
-            </span>
-            <strong class="app-summary-value"><%= statusCounts[stage.key] %></strong>
-            <span class="app-summary-caption"><%= statusCounts[stage.key] === 1 ? 'prospect' : 'prospects' %></span>
-          </a>
-          <% }) %>
-        </div>
-      </section>
-
-      <section class="app-panel" aria-labelledby="recent-heading">
-        <div class="app-section-heading">
-          <h2 id="recent-heading">Recent prospects</h2>
-          <a class="app-view-all" href="/prospects">View all <span aria-hidden="true">→</span></a>
+      <div class="dashboard-body">
+        <div class="dashboard-overview" aria-label="Prospect totals">
+          <span><strong><%= totalProspects %></strong> saved prospects</span>
+          <span><strong><%= activeCount %></strong> active</span>
+          <span><strong><%= statusCounts.won %></strong> won</span>
+          <a href="/prospects">View all prospects</a>
         </div>
 
-        <% if (recentProspects.length === 0) { %>
-        <div class="app-empty-state">
-          <h3>Your next client starts here.</h3>
-          <p>Save a business from Discover to start building your prospect list.</p>
-          <a class="app-primary-link" href="/discover">Find businesses <span aria-hidden="true">→</span></a>
-        </div>
-        <% } else { %>
-        <table class="app-table" role="table">
-          <caption class="app-sr-only">Your three most recently saved prospects</caption>
-          <thead role="rowgroup">
-            <tr role="row">
-              <th scope="col" role="columnheader">Business</th>
-              <th scope="col" role="columnheader">Status</th>
-              <th scope="col" role="columnheader">Date saved</th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <% recentProspects.forEach(prospect => { %>
-            <% const status = prospect.status || 'new' %>
-            <% const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
-            <% const hasSavedDate = savedDate && !Number.isNaN(savedDate.getTime()) %>
-            <tr role="row">
-              <td role="cell">
-                <a class="app-business-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
-                <% if (prospect.industry || prospect.location) { %>
-                <p class="app-business-meta"><%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') %></p>
+        <%- include('partials/dashboard-follow-ups') %>
+
+        <% ['pipeline', 'closed'].forEach(view => { %>
+        <section id="dashboard-panel-<%= view %>" data-dashboard-panel="<%= view %>" aria-labelledby="dashboard-tab-<%= view %>" <%= dashboardView !== view ? 'hidden' : '' %>>
+          <div class="dashboard-board-heading">
+            <h2><%= view === 'pipeline' ? 'Active pipeline' : 'Closed opportunities' %></h2>
+            <p><%= view === 'pipeline' ? 'Open a prospect to review its website, notes, and stage.' : 'Review businesses you have marked Won or Lost.' %></p>
+          </div>
+          <div class="dashboard-columns <%= view === 'closed' ? 'dashboard-columns--closed' : '' %>">
+            <% stages.filter(stage => view === 'pipeline' ? ['new', 'contacted', 'interested'].includes(stage.key) : ['won', 'lost'].includes(stage.key)).forEach(stage => { %>
+            <% const group = pipelineGroups[stage.key] %>
+            <section class="dashboard-column dashboard-column--<%= stage.key %>" data-stage="<%= stage.key %>" aria-labelledby="stage-<%= stage.key %>">
+              <header class="dashboard-column-heading">
+                <h3 id="stage-<%= stage.key %>">
+                  <span class="dashboard-stage-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <% if (stage.key === 'new') { %>
+                      <path d="M12 5v14M5 12h14" /><% } %>
+                      <% if (stage.key === 'contacted') { %>
+                      <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z" />
+                      <path d="M7 9h10M7 13h6" /><% } %>
+                      <% if (stage.key === 'interested') { %>
+                      <path d="M9 18h6M10 21h4M8 12a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z" /><% } %>
+                      <% if (stage.key === 'won') { %>
+                      <path d="m5 12 4 4L19 6" /><% } %>
+                      <% if (stage.key === 'lost') { %>
+                      <path d="m6 6 12 12M18 6 6 18" /><% } %>
+                    </svg>
+                  </span>
+                  <%= stage.label %>
+                </h3><span><%= statusCounts[stage.key] %></span>
+              </header>
+              <p class="dashboard-column-description"><%= stage.description %></p>
+              <div class="dashboard-column-cards">
+                <% if (group.length === 0) { %>
+                <div class="dashboard-column-empty">
+                  <p>No <%= stage.label.toLowerCase() %> prospects yet.</p><a href="<%= stage.key === 'new' ? '/discover' : '/prospects' %>"><%= stage.key === 'new' ? 'Discover businesses' : 'Browse saved prospects' %></a>
+                </div>
                 <% } %>
-              </td>
-              <td role="cell">
-                <span class="app-status"><%= status.charAt(0).toUpperCase() + status.slice(1) %></span>
-              </td>
-              <td class="app-date" role="cell">
-                <span class="app-mobile-label" aria-hidden="true">Saved </span>
-                <% if (hasSavedDate) { %>
-                <time datetime="<%= savedDate.toISOString() %>"><%= savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) %></time>
-                <% } else { %>
-                <span>Not recorded</span>
-                <% } %>
-              </td>
-            </tr>
+                <% group.slice(0, 4).forEach(prospect => { %>
+                <% const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
+                <article class="dashboard-prospect">
+                  <div class="dashboard-prospect-top"><span class="dashboard-business-initial" aria-hidden="true"><%= prospect.name.trim().charAt(0).toUpperCase() || 'B' %></span><span class="dashboard-industry"><%= prospect.industry || 'Business' %></span></div>
+                  <h4><a href="/prospects/<%= prospect._id %>"><%= prospect.name %></a></h4>
+                  <p class="dashboard-location"><%= prospect.location || 'Location not listed' %></p>
+                  <% if (!prospect.website) { %>
+                  <span class="dashboard-website-badge">No website listed</span>
+                  <% } %>
+                  <footer class="dashboard-prospect-footer">
+                    <% if (savedDate && !Number.isNaN(savedDate.getTime())) { %>
+                    <time datetime="<%= savedDate.toISOString() %>">Saved <%= savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }) %></time>
+                    <% } else { %>
+                    <span>Saved date not recorded</span>
+                    <% } %>
+                    <a href="/prospects/<%= prospect._id %>">Open prospect<span class="app-sr-only">: <%= prospect.name %></span></a>
+                  </footer>
+                </article>
+                <% }) %>
+              </div>
+              <a class="dashboard-column-all" href="/prospects?status=<%= stage.key %>">View all <%= stage.label.toLowerCase() %> prospects</a>
+            </section>
             <% }) %>
-          </tbody>
-        </table>
-        <% } %>
-      </section>
+          </div>
+        </section>
+        <% }) %>
 
-      <footer class="app-footer">
-        <a href="/prospects"><strong><%= totalProspects %></strong> saved <%= totalProspects === 1 ? 'prospect' : 'prospects' %></a>
-        <div>
-          <a href="/prospects?status=won">Won <strong><%= statusCounts.won %></strong></a>
-          <span aria-hidden="true">·</span>
-          <a href="/prospects?status=lost">Lost <strong><%= statusCounts.lost %></strong></a>
-        </div>
-      </footer>
+        <section id="dashboard-panel-recent" data-dashboard-panel="recent" aria-labelledby="dashboard-tab-recent" <%= dashboardView !== 'recent' ? 'hidden' : '' %>>
+          <div class="dashboard-board-heading">
+            <h2>Recently saved</h2>
+            <p>Your three most recently saved businesses.</p>
+          </div>
+          <div class="app-panel">
+            <% if (recentProspects.length === 0) { %>
+            <div class="app-empty-state dashboard-empty">
+              <h3>Your next client starts here.</h3>
+              <p>Find a business in Discover and save it to start your pipeline.</p><a class="app-primary-link" href="/discover">Find businesses</a>
+            </div>
+            <% } else { %>
+            <table class="app-table">
+              <caption class="app-sr-only">Recently saved prospects</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Business</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Date saved</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% recentProspects.forEach(prospect => { %>
+                <% const status = prospect.status || 'new'; const savedDate = prospect.createdAt ? new Date(prospect.createdAt) : null %>
+                <tr>
+                  <td><a class="app-business-name" href="/prospects/<%= prospect._id %>"><%= prospect.name %></a>
+                    <p class="app-business-meta"><%= prospect.industry || 'Business' %></p>
+                  </td>
+                  <td><span class="app-status" data-stage="<%= status %>"><%= status.charAt(0).toUpperCase() + status.slice(1) %></span></td>
+                  <td class="app-date"><%= savedDate && !Number.isNaN(savedDate.getTime()) ? savedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : 'Not recorded' %></td>
+                </tr>
+                <% }) %>
+              </tbody>
+            </table>
+            <% } %>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 </body>

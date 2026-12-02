@@ -28,6 +28,7 @@
     "express-session": "^1.19.0",
     "markdown-it": "^15.0.3",
     "mongodb": "^7.8.0",
-    "mongoose": "^9.11.4"
+    "mongoose": "^9.11.4",
+    "parse5": "^8.1.1"
   }
 }

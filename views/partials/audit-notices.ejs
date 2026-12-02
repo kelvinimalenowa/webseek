@@ -1,0 +1,26 @@
+<%
+  const noticeAudit = prospect.websiteAudit
+  const hasSavedReport = noticeAudit?.report?.version === 2 && Array.isArray(noticeAudit.facts)
+  const notices = {
+    saved:'Website report saved.',
+    running:'A report is already being generated for this prospect. Return shortly or refresh to see the saved result.',
+    stale:'This run was not saved because the prospect or active analysis changed. Refresh to see the latest saved result.'
+  }
+  const errors = {
+    website:'We could not retrieve a usable public homepage for this prospect.',
+    busy:'The analysis service is busy or its request limit was reached. Please try again later.',
+    unavailable:'Website reports are temporarily unavailable. Please try again later.',
+    report:'The website report did not pass the report checks. Please try again later.',
+    scope:'Choose one of the available analysis options.',
+    failed:'The website report could not be completed or saved. Please try again later.'
+  }
+  const noticeCode = typeof auditNotice === 'string' ? auditNotice : ''
+  const errorCode = typeof auditError === 'string' ? auditError : ''
+%>
+<% if (Object.hasOwn(notices, noticeCode)) { %><p class="business-notice audit-notice" role="status"><%= notices[noticeCode] %></p><% } %>
+<% if (Object.hasOwn(errors, errorCode)) { %><p class="business-notice audit-notice" role="alert"><%= errors[errorCode] %> <%= hasSavedReport ? 'Your previous report is still shown below.' : 'No new report was saved.' %></p><% } %>
+<% if (hasSavedReport && !noticeAudit.pageSpeedRequested) { %>
+<p class="business-notice audit-technical-note">The latest report used homepage content only. Any saved scores and Lighthouse findings shown here are from an earlier analysis and were not inputs to this report.</p>
+<% } else if (hasSavedReport && (!noticeAudit.technicalAvailable?.mobile || !noticeAudit.technicalAvailable?.desktop)) { %>
+<p class="business-notice audit-technical-note">New <%= !noticeAudit.technicalAvailable?.mobile && !noticeAudit.technicalAvailable?.desktop ? 'mobile and desktop measurements were' : !noticeAudit.technicalAvailable?.mobile ? 'mobile measurements were' : 'desktop measurements were' %> unavailable. Older device results, if present, were retained with their original dates and were not used for this report.</p>
+<% } %>

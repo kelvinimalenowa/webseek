@@ -1,0 +1,42 @@
+<%
+  // Combine identical findings across devices; retain each measurement's date.
+  const findingGroups = {seo:new Map(),accessibility:new Map()}
+  const measurementInfo = []
+  for (const device of ['mobile','desktop']) {
+    const measurement = prospect[`${device}Analysis`]
+    const label = device.charAt(0).toUpperCase() + device.slice(1)
+    if (!Array.isArray(measurement?.findings)) {
+      measurementInfo.push(`${label}: no detailed findings saved yet.`)
+      continue
+    }
+    const date = measurement.analyzedAt ? new Date(measurement.analyzedAt) : null
+    const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleString('en-US', {timeZone:'America/New_York'}) + ' ET' : 'Date not recorded'
+    measurementInfo.push(`${label}: ${dateText}.`)
+    for (const finding of measurement.findings) {
+      if (!finding || !Object.hasOwn(findingGroups,finding.category) || typeof finding.title !== 'string') continue
+      const description = typeof finding.description === 'string' ? finding.description : ''
+      const key = JSON.stringify([finding.id || '',finding.title,description])
+      const group = findingGroups[finding.category]
+      if (!group.has(key)) group.set(key,{title:finding.title,description,devices:new Set()})
+      group.get(key).devices.add(label)
+    }
+  }
+%>
+<section class="app-panel business-panel business-lighthouse" aria-labelledby="lighthouse-heading">
+  <h2 id="lighthouse-heading">Lighthouse recommendations</h2>
+  <p class="business-help">Performance scores appear above. These are the saved failed SEO and accessibility checks; matching findings are grouped across devices.</p>
+  <p class="business-findings-dates"><%= measurementInfo.join(' ') %></p>
+  <% for (const category of ['seo','accessibility']) { %>
+  <% const findings = [...findingGroups[category].values()] %>
+  <details class="business-finding-group" id="lighthouse-<%= category %>">
+    <summary><span><%= category === 'seo' ? 'SEO' : 'Accessibility' %></span><span><%= findings.length %> <%= findings.length === 1 ? 'finding' : 'findings' %></span></summary>
+    <% if (!findings.length) { %><p class="business-help">No failed <%= category === 'seo' ? 'SEO' : 'accessibility' %> checks are available in the saved findings. This is not a complete assessment of the website.</p><% } else { %>
+    <ul class="business-findings">
+      <% findings.forEach(finding => { %>
+      <li><span class="business-finding-category"><%= [...finding.devices].join(' & ') %></span><h3><%- formatFindingText(finding.title) %></h3><div class="business-finding-description"><%- formatFindingText(finding.description) %></div></li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </details>
+  <% } %>
+</section>

@@ -7,6 +7,7 @@
   <title>Discover | WebSeek</title>
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/discover.css">
+  <script src="/js/discover.js" defer></script>
 </head>
 
 <body class="app-page">
@@ -14,107 +15,131 @@
   <div class="app-shell">
     <%- include('partials/sidebar', { activePage: 'discover' }) %>
 
-    <main class="app-content discover-content" id="app-content" tabindex="-1">
-      <p class="app-page-label">Discover</p>
-      <header class="app-page-heading">
-        <div>
-          <h1>Discover businesses</h1>
-          <p>Find businesses to research for your next opportunity.</p>
+    <main class="app-content app-workspace discover-content" id="app-content" tabindex="-1">
+      <header class="app-workspace-header">
+        <div class="app-workspace-topline"><span>Workspace / Discover</span><span>Find your next opportunity</span></div>
+        <div class="app-workspace-title-row">
+          <div>
+            <h1>Discover businesses</h1>
+            <p>Find businesses to research for your next opportunity.</p>
+          </div>
+          <a class="app-primary-link" href="/prospects">Saved prospects</a>
         </div>
+        <nav class="app-workspace-tabs" aria-label="Discovery navigation">
+          <a href="/discover" aria-current="page">Business search</a>
+          <a href="#results-heading">Results<% if (hasSearched && !error) { %><span data-discover-tab-count><%= businesses.length %></span><% } %></a>
+        </nav>
       </header>
 
-      <section class="app-panel discover-search" aria-labelledby="search-heading">
-        <div class="discover-search-heading">
-          <span class="discover-search-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false">
-              <circle cx="10.5" cy="10.5" r="7"></circle>
-              <path d="m16 16 5 5"></path>
-            </svg>
-          </span>
-          <div>
-            <h2 id="search-heading">Start your search</h2>
-            <p>Choose a location and the type of business you want to work with.</p>
+      <div class="app-workspace-body">
+        <section class="app-panel discover-search" aria-labelledby="search-heading">
+          <div class="discover-search-heading">
+            <span class="discover-search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <circle cx="10.5" cy="10.5" r="7"></circle>
+                <path d="m16 16 5 5"></path>
+              </svg>
+            </span>
+            <div>
+              <h2 id="search-heading">Start your search</h2>
+              <p>Choose a location and the type of business you want to work with.</p>
+            </div>
           </div>
-        </div>
-        <form class="discover-search-form" action="/discover" method="GET">
-          <div class="discover-field">
-            <label for="location">Location <span class="discover-required">(required)</span></label>
-            <input type="text" id="location" name="location" placeholder="Boston, MA" value="<%= location %>" required>
-          </div>
-          <div class="discover-field">
-            <label for="industry">Industry or business type</label>
-            <input type="text" id="industry" name="industry" placeholder="Dentists, salons, auto repair…" value="<%= industry %>">
-          </div>
-          <button class="app-primary-link" type="submit">Search businesses</button>
-        </form>
-        <div class="discover-search-footer">
-          <p>Business listings from Google Maps via SerpApi.</p>
-          <% if (location || industry) { %>
-          <a href="/discover">Clear search</a>
-          <% } %>
-        </div>
-      </section>
-
-      <section class="discover-results" aria-labelledby="results-heading">
-        <div class="discover-results-heading">
-          <div>
-            <h2 id="results-heading">Business results</h2>
-            <% if (hasSearched && !error) { %>
-            <p><%= industry ? industry + ' in ' : 'Businesses in ' %><%= location %></p>
+          <form class="discover-search-form" action="/discover" method="GET">
+            <div class="discover-field">
+              <label for="location">Location <span class="discover-required">(required)</span></label>
+              <input type="text" id="location" name="location" placeholder="Boston, MA" value="<%= location %>" required>
+            </div>
+            <div class="discover-field">
+              <label for="industry">Industry or business type</label>
+              <input type="text" id="industry" name="industry" placeholder="Dentists, salons, auto repair…" value="<%= industry %>">
+            </div>
+            <button class="app-primary-link" type="submit">Search businesses</button>
+          </form>
+          <div class="discover-search-footer">
+            <p>Business listings from Google Maps via SerpApi.</p>
+            <% if (location || industry) { %>
+            <a href="/discover">Clear search</a>
             <% } %>
           </div>
-          <% if (hasSearched && !error) { %>
-          <span class="discover-result-count"><%= businesses.length %> <%= businesses.length === 1 ? 'result' : 'results' %></span>
-          <% } %>
-        </div>
+        </section>
 
-        <% if (error) { %>
-        <div class="app-panel discover-state discover-error" role="alert">
-          <h3>Search unavailable</h3>
-          <p><%= error %></p>
-        </div>
-        <% } else if (!hasSearched) { %>
-        <div class="app-panel discover-state">
-          <h3>Where will you find your next client?</h3>
-          <p>Enter a location above to search for businesses. Add an industry to narrow your search.</p>
-        </div>
-        <% } else if (businesses.length === 0) { %>
-        <div class="app-panel discover-state">
-          <h3>No businesses found</h3>
-          <p>Try another location or broaden your industry search.</p>
-        </div>
-        <% } else { %>
-        <div class="discover-businesses">
-          <% businesses.forEach(business => { %>
-          <article class="app-panel discover-business">
-            <div class="discover-business-heading">
-              <span class="discover-business-initial" aria-hidden="true"><%= business.name.trim().charAt(0).toUpperCase() || 'B' %></span>
-              <div>
-                <h3><%= business.name %></h3>
-                <p class="discover-industry"><%= business.industry || 'Category not listed' %></p>
+        <section class="discover-results" aria-labelledby="results-heading">
+          <div class="discover-results-heading">
+            <div>
+              <h2 id="results-heading">Business results</h2>
+              <% if (hasSearched && !error) { %>
+              <p><%= industry ? industry + ' in ' : 'Businesses in ' %><%= location %></p>
+              <% } %>
+            </div>
+            <% if (hasSearched && !error) { %>
+            <span class="discover-result-count" data-discover-count><%= businesses.length %> <%= businesses.length === 1 ? 'result' : 'results' %></span>
+            <% } %>
+          </div>
+
+          <% if (error) { %>
+          <div class="app-panel discover-state discover-error" role="alert">
+            <h3>Search unavailable</h3>
+            <p><%= error %></p>
+          </div>
+          <% } else if (!hasSearched) { %>
+          <div class="app-panel discover-state">
+            <h3>Where will you find your next client?</h3>
+            <p>Enter a location above to search for businesses. Add an industry to narrow your search.</p>
+          </div>
+          <% } else if (businesses.length === 0) { %>
+          <div class="app-panel discover-state">
+            <h3>No businesses found</h3>
+            <p>Try another location or broaden your industry search.</p>
+          </div>
+          <% } else { %>
+          <div class="discover-hide-controls" data-discover-hide-controls hidden>
+            <p class="discover-hide-summary" data-discover-hide-summary role="status" aria-live="polite" aria-atomic="true"></p>
+            <button class="discover-hide-button" type="button" data-discover-show-hidden hidden>Show hidden</button>
+          </div>
+          <div class="app-panel discover-state" data-discover-all-hidden hidden>
+            <h3>All results are hidden</h3>
+            <p>Use Show hidden above to bring them back, or start a new search.</p>
+          </div>
+          <div class="discover-businesses">
+            <% businesses.forEach(business => { %>
+            <article class="app-panel discover-business<%= !business.website ? ' discover-business--no-website' : '' %>">
+              <div class="discover-business-heading">
+                <span class="discover-business-initial" aria-hidden="true"><%= business.name.trim().charAt(0).toUpperCase() || 'B' %></span>
+                <div>
+                  <h3><%= business.name %></h3>
+                  <p class="discover-industry"><%= business.industry || 'Category not listed' %></p>
+                </div>
               </div>
-            </div>
-            <p class="discover-location"><%= business.location || 'Address not listed' %></p>
-            <div class="discover-business-actions">
-              <% if (business.website) { %>
-              <a class="discover-website" href="<%= business.website %>" target="_blank" rel="noopener noreferrer">Visit website <span aria-hidden="true">↗</span><span class="app-sr-only"> for <%= business.name %> (opens in a new tab)</span></a>
-              <% } else { %>
-              <span class="discover-no-website">No website listed</span>
+              <% if (!business.website) { %>
+              <div class="discover-website-opportunity">
+                <span class="discover-no-website-badge">No website listed</span>
+                <p>Worth a closer look for a website project.</p>
+              </div>
               <% } %>
-              <% if (business.sourceId) { %>
-              <form action="/prospects" method="POST">
-                <input type="hidden" name="sourceId" value="<%= business.sourceId %>">
-                <button class="app-primary-link" type="submit">Save to prospects<span class="app-sr-only">: <%= business.name %></span></button>
-              </form>
-              <% } else { %>
-              <span class="discover-save-unavailable">Saving unavailable for this listing</span>
-              <% } %>
-            </div>
-          </article>
-          <% }) %>
-        </div>
-        <% } %>
-      </section>
+              <p class="discover-location"><%= business.location || 'Address not listed' %></p>
+              <div class="discover-business-actions">
+                <% if (business.website) { %>
+                <a class="discover-website" href="<%= business.website %>" target="_blank" rel="noopener noreferrer">Visit website<span class="app-sr-only"> for <%= business.name %> (opens in a new tab)</span></a>
+                <% } else { %>
+                <span class="discover-no-website">Confirm web presence during research</span>
+                <% } %>
+                <button class="discover-hide-button" type="button" data-discover-hide hidden>Hide result<span class="app-sr-only">: <%= business.name %></span></button>
+                <% if (business.sourceId) { %>
+                <form action="/prospects" method="POST">
+                  <input type="hidden" name="sourceId" value="<%= business.sourceId %>">
+                  <button class="app-primary-link" type="submit">Save to prospects<span class="app-sr-only">: <%= business.name %></span></button>
+                </form>
+                <% } else { %>
+                <span class="discover-save-unavailable">Saving unavailable for this listing</span>
+                <% } %>
+              </div>
+            </article>
+            <% }) %>
+          </div>
+          <% } %>
+        </section>
+      </div>
     </main>
   </div>
 </body>

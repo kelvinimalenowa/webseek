@@ -1,0 +1,90 @@
+/* Website research uses the existing WebSeek workspace colors and panels. */
+.audit-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.audit-form label { margin-bottom: 5px; }
+.audit-form select { max-width: 310px; font-size: 14px; }
+.audit-report { min-width: 0; margin: 0 0 24px; padding: 26px; border-top: 3px solid var(--stage-new-accent, #3287e5); }
+.audit-heading, .audit-subheading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.audit-report h3 { margin: 5px 0 0; color: var(--app-navy); font-size: 21px; }
+.audit-report h4 { margin: 0; color: var(--app-navy); font-size: 17px; }
+.audit-report h5 { margin: 5px 0 12px; color: var(--app-navy); font-size: 16px; line-height: 1.4; }
+.audit-eyebrow { font-size: 11px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--app-muted); }
+.audit-report .audit-meta { margin: 12px 0; color: var(--app-muted); font-size: 12px; overflow-wrap: anywhere; }
+.audit-report .audit-summary { max-width: 85ch; margin: 18px 0 10px; font-size: 15px; line-height: 1.75; }
+.audit-report .audit-review-note, .audit-report .audit-empty { margin-top: 10px; color: var(--app-muted); font-size: 13px; line-height: 1.65; }
+.audit-priorities, .audit-strengths, .audit-categories { margin-top: 28px; }
+.audit-subheading > span { color: var(--app-muted); font-size: 12px; }
+.audit-priority-list { display: grid; gap: 14px; margin: 15px 0 0; padding: 0; list-style: none; }
+.audit-priority { border:1px solid var(--app-line); border-radius:9px; background:var(--app-paper); overflow:hidden; }
+.audit-priority > summary { display:grid; grid-template-columns:34px minmax(0,1fr) 18px; align-items:center; gap:14px; padding:16px 20px; list-style:none; cursor:pointer; }
+.audit-priority > summary::-webkit-details-marker { display:none; }
+.audit-priority > summary::after { content:'+'; color:var(--app-muted); font-size:20px; text-align:center; }
+.audit-priority[open] > summary::after { content:'−'; }
+.audit-priority-title { display:grid; gap:4px; min-width:0; }
+.audit-priority-title strong { color:var(--app-navy); font-size:.9375rem; font-weight:600; overflow-wrap:anywhere; }
+.audit-number { display: grid; place-items: center; width: 34px; height: 34px; color: #225c92; background: #e6f1ff; border-radius: 7px; font-size: 13px; font-weight: 650; }
+.audit-priority dl { display: grid; gap: 14px; margin: 0; }
+.audit-priority dt { font-size: 12px; font-weight: 650; color: var(--app-muted); margin-bottom: 4px; }
+.audit-priority dd { margin: 0; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.audit-refs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; color: var(--app-muted); font-size: 11px; }
+.audit-refs a { display: inline-block; padding: 3px 7px; border: 1px solid var(--app-line); border-radius: 4px; color: #235388; background: #f1f6fc; text-decoration: none; }
+.audit-refs a:hover, .audit-refs a:focus-visible { background: #dfeeff; text-decoration: underline; }
+.audit-strengths ul { display: grid; gap: 12px; margin: 14px 0 0; padding-left: 20px; }
+.audit-strengths li::marker { color: #14816f; }
+.audit-strengths p { font-size: 14px; line-height: 1.6; margin: 0; }
+.audit-category { --category-tint:#edf1f5; --category-end:#f7f9fc; margin-top:10px; border:1px solid var(--app-line); border-radius:8px; overflow:hidden; background:linear-gradient(110deg,var(--category-tint),var(--category-end) 70%,var(--app-paper)); }
+.audit-category[data-audit-status="working"] { --category-tint:#dff3e8; --category-end:#f0faf5; }
+.audit-category[data-audit-status="mixed"] { --category-tint:#deedff; --category-end:#eff5ff; }
+.audit-category[data-audit-status="opportunity"] { --category-tint:#ffedc1; --category-end:#fff8e8; }
+.audit-category > summary { display:flex; align-items:center; gap:12px; padding:15px 17px; color:var(--app-navy); font-size:14px; font-weight:600; list-style:none; cursor:pointer; }
+.audit-category > summary::-webkit-details-marker { display:none; }
+.audit-category > summary::after { content:'+'; font-size:19px; line-height:1; color:var(--app-muted); }
+.audit-category[open] > summary::after { content:'−'; }
+.audit-status { margin-left: auto; padding: 4px 7px; border-radius: 4px; background: #edf1f5; color: #54677b; font-size: 10px; font-weight: 500; }
+[data-audit-status="working"] .audit-status { background: #e7f5ef; color: #16674f; }
+[data-audit-status="mixed"] .audit-status { background: #e9f2ff; color: #245c92; }
+[data-audit-status="opportunity"] .audit-status { background: #fff3d6; color: #805a10; }
+.audit-category-body { padding:2px 17px 18px; border-top:1px solid var(--app-line); background:var(--app-paper); }
+.audit-category-body h5 { margin: 15px 0 5px; font-size: 12px; }
+.audit-category-body p { font-size: 14px; line-height: 1.65; margin: 0; overflow-wrap: anywhere; }
+.audit-support { margin-top: 18px; border-top: 1px solid var(--app-line); padding-top: 14px; }
+.audit-support summary { cursor: pointer; color: var(--app-navy); font-size: 13px; font-weight: 600; }
+.audit-support summary > span { margin-left: 6px; color: var(--app-muted); font-size: 11px; font-weight: 400; }
+.audit-support ul { padding-left: 20px; color: var(--app-muted); font-size: 13px; line-height: 1.7; }
+.audit-fact-list { padding: 0; margin: 15px 0 0; list-style: none; display: grid; gap: 10px; }
+.audit-fact-list li { padding: 13px 15px; background: #f4f7fb; border: 1px solid var(--app-line); border-radius: 6px; scroll-margin-top: 24px; }
+.audit-fact-list li:target { background: #e6f1ff; outline: 2px solid #3786cf; }
+.audit-fact-list strong { color: #235388; font-size: 12px; }
+.audit-fact-list p { margin: 6px 0 0; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.audit-technical-heading { margin: 25px 0 15px; color: var(--app-navy); font-size: 17px; }
+.business-content .audit-technical-note { margin: 0 0 20px; }
+.audit-notice { margin: 0 0 18px; }
+.audit-report .audit-recommendation { margin:0; font-size:.9375rem; line-height:1.65; overflow-wrap:anywhere; }
+.audit-priority-detail { padding:0 20px 20px; border-top:1px solid var(--app-line); }
+.audit-strengths > summary { min-height:44px; color:var(--app-primary); font-size:.875rem; font-weight:600; cursor:pointer; }
+.audit-priority-detail dl { margin-top:12px; }
+.audit-related-findings { display:inline-flex; align-items:center; min-height:44px; margin-top:4px; color:var(--app-primary); font-size:.8125rem; }
+.audit-strengths ul { margin-top:8px; }
+.audit-priority { scroll-margin-top:24px; }
+.audit-priority:target { outline:2px solid var(--app-blue); outline-offset:3px; }
+.audit-category-balance { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; }
+.audit-category-point { min-width:0; margin-top:14px; padding:14px; border-radius:7px; }
+.audit-category-balance .audit-category-point { margin-top:0; }
+.audit-category-point--strength { background:#eaf7ef; }
+.audit-category-point--opportunity { background:#fff6df; }
+.audit-category-point h5 { margin:0 0 9px; font-size:.875rem; }
+.audit-category-point--strength h5 { color:#176b45; }
+.audit-category-point--opportunity h5 { color:#805609; }
+.audit-category-point ul { list-style:none; padding:0; margin:0; display:grid; gap:12px; }
+.audit-context-link { display:inline-flex; align-items:center; min-height:44px; margin-top:4px; color:var(--app-primary); font-size:.8125rem; }
+.audit-category-context { margin-top:16px; padding-top:10px; border-top:1px solid var(--app-line); }
+.audit-category-context > summary { min-height:44px; cursor:pointer; font-size:.875rem; color:var(--app-primary); }
+@media (max-width: 640px) {
+  .audit-form, .audit-form > div, .audit-form select { width: 100%; max-width: none; }
+  .audit-report { padding: 18px; }
+  .audit-priority > summary { grid-template-columns:30px minmax(0,1fr) 16px; padding:14px; gap:10px; }
+  .audit-priority-detail { padding:0 14px 16px; }
+  .audit-category > summary { padding:13px; gap:8px; flex-wrap:wrap; }
+  .audit-category > summary > span:first-child { flex:1 1 170px; }
+  .audit-status { margin-left: 0; }
+  .audit-category-balance { grid-template-columns:minmax(0,1fr); }
+}

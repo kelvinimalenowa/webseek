@@ -34,7 +34,7 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
     const data = await response.json()
     const report = data?.lighthouseResult
 
-    if (data?.error || !report || typeof report !== 'object' || Array.isArray(report) || report.runtimeError) {
+    if (!data || data.error || !report || typeof report !== 'object' || Array.isArray(report) || report.runtimeError) {
         throw new Error('PageSpeed could not complete the analysis.')
     }
 
@@ -54,38 +54,47 @@ async function analyzeWebsite(websiteUrl, strategy = 'mobile') {
     }
 
     function getFindings(category) {
-        const references = report.categories?.[category]?.auditRefs
+        const supplied = report.categories?.[category]?.auditRefs
+        const references = Array.isArray(supplied) ? supplied : []
+        const seen = new Set()
 
-        if (!Array.isArray(references)) {
-            return []
-        }
-
-        const auditIds = [...new Set(references
+        return references
             .filter(reference => reference && typeof reference.id === 'string')
-            .map(reference => reference.id))]
-
-        return auditIds
-            .map(id => report.audits?.[id])
-            .filter(audit =>
-                audit &&
-                typeof audit.id === 'string' &&
-                typeof audit.title === 'string' &&
+            .map(reference => ({ reference, audit: report.audits?.[reference.id] }))
+            .filter(({ audit }) =>
+                audit && typeof audit === 'object' && typeof audit.title === 'string' && audit.title.trim() &&
                 ['binary', 'numeric'].includes(audit.scoreDisplayMode) &&
                 typeof audit.score === 'number' &&
                 Number.isFinite(audit.score) &&
                 audit.score >= 0 &&
                 audit.score < 1
             )
-            .map(audit => ({
-                id: audit.id,
+            .filter(({ reference, audit }) => {
+                const id = typeof audit.id === 'string' && audit.id ? audit.id : reference.id
+                if (seen.has(id)) return false
+                seen.add(id)
+                return true
+            })
+            .map(({ reference, audit }) => ({
+                id: typeof audit.id === 'string' && audit.id ? audit.id : reference.id,
                 category: category,
                 title: audit.title,
                 description: typeof audit.description === 'string' ? audit.description : ''
             }))
     }
 
+    // Final screenshots are optional. Keep only bounded raster image data.
+    const screenshotData = report.audits?.['final-screenshot']?.details?.data
+    const screenshot = strategy === 'desktop' &&
+        typeof screenshotData === 'string' &&
+        screenshotData.length <= 750000 &&
+        /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(screenshotData)
+        ? screenshotData
+        : null
+
     return {
         strategy: strategy,
+        screenshot: screenshot,
         performance: getScore('performance'),
         seo: getScore('seo'),
         accessibility: getScore('accessibility'),

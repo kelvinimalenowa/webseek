@@ -1,0 +1,33 @@
+<%
+  const validScore = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+  const metrics = [{key:'performance',label:'Performance'}, {key:'seo',label:'SEO'}, {key:'accessibility',label:'Accessibility'}]
+  const band = value => !validScore(value) ? 'unavailable' : value >= 80 ? 'green' : value >= 60 ? 'yellow' : 'red'
+  const analyzedDate = report?.analyzedAt ? new Date(report.analyzedAt) : null
+  const validDate = analyzedDate && !Number.isNaN(analyzedDate.getTime())
+%>
+<article class="business-device <%= compact ? 'business-device--compact' : 'app-panel' %>" aria-labelledby="<%= scoreId %>-heading">
+  <h3 id="<%= scoreId %>-heading"><%= device %></h3>
+  <div class="business-device-content">
+    <dl class="business-device-gauges">
+      <% metrics.slice(0, compact ? 1 : 3).forEach(metric => { %>
+      <% const score = report?.[metric.key] %>
+      <div><dt><%= metric.label %></dt><dd>
+      <% if (validScore(score)) { %>
+      <div class="business-gauge business-gauge--<%= band(score) %>" style="--score-fill: <%= score * 0.75 %>" role="img" aria-label="<%= device %> <%= metric.key %>: <%= score %> out of 100">
+        <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="business-gauge-track" cx="60" cy="60" r="46" pathLength="100" transform="rotate(135 60 60)"></circle><circle class="business-gauge-fill" cx="60" cy="60" r="46" pathLength="100" transform="rotate(135 60 60)"></circle></svg>
+        <span class="business-gauge-value" aria-hidden="true"><strong><%= score %></strong><span>/100</span></span>
+      </div>
+      <% } else { %><span class="business-unavailable">Not analyzed</span><% } %>
+      </dd></div>
+      <% }) %>
+    </dl>
+    <% if (compact) { %>
+    <dl class="business-device-metrics">
+      <% [{key:'seo',label:'SEO'}, {key:'accessibility',label:'Accessibility'}].forEach(metric => { %>
+      <div><dt><%= metric.label %></dt><dd class="business-metric--<%= band(report?.[metric.key]) %>"><%= validScore(report?.[metric.key]) ? report[metric.key] + ' / 100' : 'Not analyzed' %></dd></div>
+      <% }) %>
+    </dl>
+    <% } %>
+  </div>
+  <% if (validDate) { %><p class="business-analyzed-date">Analyzed <time datetime="<%= analyzedDate.toISOString() %>"><%= compact ? analyzedDate.toLocaleDateString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric'}) : analyzedDate.toLocaleString('en-US', {timeZone:'America/New_York'}) + ' ET' %></time></p><% } %>
+</article>

@@ -23,7 +23,7 @@
     height: 42px;
     border-radius: 10px;
     background: var(--app-blue);
-    color: var(--app-purple);
+    color: var(--app-navy);
 }
 
 .discover-search-icon svg {
@@ -36,7 +36,7 @@
 }
 
 .discover-content h2 {
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 18px;
     font-weight: 650;
 }
@@ -114,7 +114,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 32px;
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 13px;
 }
 
@@ -142,7 +142,7 @@
     padding: 5px 10px;
     border-radius: 6px;
     background: var(--app-tint);
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 13px;
 }
 
@@ -177,7 +177,7 @@
     height: 40px;
     border-radius: 9px;
     background: var(--app-tint);
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 18px;
     font-weight: 600;
 }
@@ -225,7 +225,7 @@
     align-items: center;
     gap: 5px;
     min-height: 44px;
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 13px;
 }
 
@@ -240,7 +240,7 @@
 }
 
 .discover-state h3 {
-    color: var(--app-purple);
+    color: var(--app-navy);
     font-size: 18px;
     font-weight: 600;
 }
@@ -253,7 +253,7 @@
 }
 
 .discover-error {
-    border-left: 3px solid var(--app-purple);
+    border-left: 3px solid var(--app-navy);
 }
 
 @media (max-width: 1100px) {
@@ -301,3 +301,147 @@
         min-height: 44px;
     }
 }
+
+/* A missing listed website is a research cue, not proof of no website. */
+.discover-business--no-website {
+    border-top: 3px solid #b6892d;
+}
+
+.discover-business--no-website .discover-business-initial {
+    background: #fbefce;
+    color: #725213;
+}
+
+.discover-website-opportunity {
+    margin-top: 18px;
+}
+
+.discover-no-website-badge {
+    display: inline-flex;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #fbefce;
+    color: #725213;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.discover-website-opportunity p {
+    margin-top: 7px;
+    color: var(--app-muted);
+    font-size: 12px;
+}
+
+/* Match the dashboard's white header and colored board surfaces. */
+.discover-search {
+    border-top: 4px solid var(--stage-new-accent);
+}
+
+.discover-search-icon {
+    background: var(--stage-new-tint);
+    color: var(--stage-new-ink);
+}
+
+.discover-businesses {
+    gap: 16px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #e3ecf6;
+}
+
+.discover-business {
+    padding: 20px;
+    border-top: 3px solid var(--stage-new-accent);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.discover-business-initial {
+    background: var(--stage-new-tint);
+    color: var(--stage-new-ink);
+}
+
+.discover-business--no-website {
+    border-top-color: var(--stage-interested-accent);
+}
+
+.discover-business--no-website .discover-business-initial,
+.discover-no-website-badge {
+    background: var(--stage-interested-tint);
+    color: var(--stage-interested-ink);
+}
+
+.discover-business-actions .app-primary-link {
+    background: var(--stage-new-tint);
+    color: var(--stage-new-ink);
+}
+
+.discover-business-actions .app-primary-link:hover {
+    background: #c5dfff;
+}
+
+.discover-search-heading p,
+.discover-field label,
+.discover-result-count,
+.discover-business .discover-industry,
+.discover-business .discover-location,
+.discover-website {
+    font-size: 0.875rem;
+}
+
+.discover-business:focus-within {
+    border-color: #87b9ec;
+    box-shadow: 0 6px 18px rgba(16, 35, 61, 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .discover-business:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(16, 35, 61, 0.08);
+    }
+}
+
+@media (max-width: 520px) {
+    .discover-businesses {
+        padding: 10px;
+        gap: 12px;
+    }
+
+    .discover-business {
+        padding: 18px 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .discover-business {
+        transition: none;
+    }
+
+    .discover-business:hover {
+        transform: none;
+    }
+}
+
+/* Hide individual cards locally; the remaining results close the gap. */
+.discover-hide-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 18px;
+}
+.discover-hide-summary { color: var(--app-muted); font-size: 0.875rem; }
+.discover-content .discover-hide-button {
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-control-radius, 8px);
+    background: var(--app-paper);
+    color: #2059a0;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+.discover-content .discover-hide-button:hover { background: var(--stage-new-tint, #dcecff); }
+/* Explicitly override card/grid display rules when the hidden attribute is set. */
+.discover-results [hidden] { display: none; }
