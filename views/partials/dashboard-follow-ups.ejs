@@ -1,20 +1,20 @@
 <section class="app-panel crm-dashboard" aria-labelledby="follow-ups-heading">
   <header class="crm-section-heading">
-    <div><h2 id="follow-ups-heading">Your follow-ups</h2><p><%= followups.overdue %> overdue · <%= followups.dueToday %> due today · <%= followups.upcoming %> upcoming</p></div>
+    <div><h2 id="follow-ups-heading">Follow-ups</h2><p><%= followups.overdue %> overdue · <%= followups.dueToday %> today · <%= followups.upcoming %> upcoming</p></div>
   </header>
   <% if (followups.tasks.length === 0) { %>
-  <p class="crm-empty">No open follow-ups. Schedule one from a saved business page.</p>
+  <p class="crm-empty">No open follow-ups.</p>
   <% } else { %>
   <ul class="crm-dashboard-list">
     <% followups.tasks.forEach(task => { %>
     <% const state = followups.dueState(task.dueOn) %>
     <li>
-      <div class="crm-dashboard-task"><a href="/prospects/<%= task.prospect._id %>#follow-ups-heading"><%= task.title %></a><p><%= task.prospect.name %> · <time datetime="<%= task.dueOn %>"><%= followups.formatDate(task.dueOn) %></time></p></div>
-      <span class="crm-due-badge" data-due="<%= state %>"><%= state === 'overdue' ? 'Overdue' : state === 'today' ? 'Due today' : 'Upcoming' %></span>
-      <form action="/prospects/<%= task.prospect._id %>/tasks/<%= task._id %>/complete" method="POST"><input type="hidden" name="returnTo" value="dashboard"><button class="crm-secondary-button" type="submit">Mark complete<span class="app-sr-only">: <%= task.title %></span></button></form>
+      <div class="crm-dashboard-task"><a href="/prospects/<%= task.prospect._id %>?view=timeline#follow-ups-heading"><%= task.title %></a><p><%= task.prospect.name %> · <time datetime="<%= task.dueOn %>"><%= followups.formatDate(task.dueOn) %></time></p></div>
+      <% if (state !== 'upcoming') { %><span class="crm-due-badge" data-due="<%= state %>"><%= state === 'overdue' ? 'Overdue' : 'Today' %></span><% } %>
+      <form action="/prospects/<%= task.prospect._id %>/tasks/<%= task._id %>/complete" method="POST"><input type="hidden" name="returnTo" value="dashboard"><button class="crm-secondary-button" type="submit">Done<span class="app-sr-only">: <%= task.title %></span></button></form>
     </li>
     <% }) %>
   </ul>
-  <% if (followups.total > followups.tasks.length) { %><p class="crm-help crm-dashboard-limit">Showing the next <%= followups.tasks.length %> of <%= followups.total %> open follow-ups, earliest due first. Each business page lists all of its open follow-ups.</p><% } %>
+  <% if (followups.total > followups.tasks.length) { %><p class="crm-help crm-dashboard-limit">Next <%= followups.tasks.length %> of <%= followups.total %>.</p><% } %>
   <% } %>
 </section>

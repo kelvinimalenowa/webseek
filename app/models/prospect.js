@@ -47,10 +47,20 @@ const prospectSchema = new mongoose.Schema({
 
     contact: { type:contactSchema, default:undefined },
 
+    // Legacy: moved into Activity entries by scripts/migrate-notes.js.
+    // Remove once the migration has run on every database.
     notes: {
         type: String,
-        default: '',
-        maxlength: 5000
+        default: undefined,
+        maxlength: 5000,
+        select: false
+    },
+
+    // Latest email/call/meeting/other date (YYYY-MM-DD). Recalculated from
+    // Activity on every write; notes and stage changes don't count.
+    lastContactOn: {
+        type: String,
+        default: null
     },
 
     status: {

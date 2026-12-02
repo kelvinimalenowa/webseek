@@ -5,14 +5,78 @@ const Activity = require('./models/activity')
 const Task = require('./models/task')
 const dates = require('../config/crm-dates')
 const { readContact } = require('../config/contact')
-const METHODS = ['email', 'phone', 'meeting', 'other']
+
+const STAGES = ['new', 'contacted', 'interested', 'won', 'lost']
+const CONTACT_METHODS = ['email', 'phone', 'meeting', 'other']
+// What a person can write. `stage` entries are only created by changeStage.
+const ENTRY_METHODS = ['note', 'email', 'phone', 'meeting', 'other']
+const FEED_STEP = 20, FEED_MAX = 1000
+const NOTICES = {
+    saved: 'Saved.', updated: 'Entry updated.', deleted: 'Entry deleted.',
+    taskUpdated: 'Follow-up updated.', taskDeleted: 'Follow-up deleted.',
+    contactSaved: 'Contact saved.', stageSaved: 'Stage updated.'
+}
+
+class Conflict extends Error {}
 
 function ownerFilter(req) {
     return { prospect: req.params.id, user: req.session.userId }
 }
 
-function requestedActivityPage(value) {
-    return typeof value === 'string' && /^\d{1,6}$/.test(value) ? Math.max(1,Number(value)) : 1
+// "Show older" raises the feed size in steps of 20.
+function requestedShow(value) {
+    const number = typeof value === 'string' && /^\d{1,4}$/.test(value) ? Number(value) : FEED_STEP
+    return Math.min(FEED_MAX, Math.max(FEED_STEP, Math.ceil(number / FEED_STEP) * FEED_STEP))
+}
+
+async function inTransaction(work) {
+    const session = await mongoose.startSession()
+    try {
+        let result
+        await session.withTransaction(async () => { result = await work(session) })
+        return result
+    } finally { await session.endSession() }
+}
+
+// Recalculated rather than incremented, so edits and deletes stay correct.
+async function refreshLastContact(prospectId, userId, session) {
+    const latest = await Activity.findOne({ prospect: prospectId, user: userId, method: { $in: CONTACT_METHODS } })
+        .sort({ occurredOn: -1 }).select('occurredOn').session(session).lean()
+    await Prospect.updateOne({ _id: prospectId, user: userId },
+        { $set: { lastContactOn: latest?.occurredOn || null } }, { session })
+}
+
+// The status filter means a double submit or a second tab can't log the
+// same change twice: the second write matches nothing and rolls back.
+async function changeStage(session, { prospectId, userId, from, to }) {
+    if (from === to) return false
+    const status = from === 'new' ? { $in: ['new', null] } : from
+    const result = await Prospect.updateOne({ _id: prospectId, user: userId, status }, { $set: { status: to } }, { session })
+    if (!result.modifiedCount) throw new Conflict('Stage changed somewhere else.')
+    await Activity.create([{ user: userId, prospect: prospectId, method: 'stage', occurredOn: dates.today(), fromStage: from, toStage: to }], { session })
+    return true
+}
+
+// Moves the legacy notes string into one "note" entry dated the day the
+// prospect was saved. Safe to repeat: a migrated prospect has no notes field.
+async function migrateProspectNotes(prospectId, userId) {
+    const prospect = await Prospect.findOne({ _id: prospectId, user: userId, notes: { $exists: true } })
+        .select('+notes createdAt').lean()
+    if (!prospect) return false
+    const text = typeof prospect.notes === 'string' ? prospect.notes.trim() : ''
+    const savedOn = prospect.createdAt ? new Date(prospect.createdAt) : new Date()
+    try {
+        await inTransaction(async session => {
+            if (text) await Activity.create([{ user: userId, prospect: prospectId, method: 'note', summary: text,
+                occurredOn: dates.today(Number.isFinite(savedOn.getTime()) ? savedOn : new Date()), importedFrom: 'notes' }], { session })
+            const result = await Prospect.updateOne({ _id: prospectId, user: userId, notes: { $exists: true } }, { $unset: { notes: 1 } }, { session })
+            if (!result.modifiedCount) throw new Conflict('Already migrated.')
+        })
+    } catch (error) {
+        if (error instanceof Conflict) return false
+        throw error
+    }
+    return Boolean(text)
 }
 
 async function ownedProspect(req, res) {
@@ -25,9 +89,38 @@ async function ownedProspect(req, res) {
     return prospect
 }
 
+function feedTime(value) {
+    const time = value ? new Date(value).getTime() : 0
+    return Number.isFinite(time) ? time : 0
+}
+
+// One chronological list. Completed follow-ups and the audit are read from
+// their own records, so reopening a follow-up or re-running an audit can't
+// leave a stale copy in the timeline.
+function buildFeed({ activities, completedTasks, audit, show }) {
+    const items = [
+        ...activities.map(record => ({ kind: record.method === 'stage' ? 'stage' : 'entry', day: record.occurredOn, at: record.createdAt, record })),
+        ...completedTasks.map(record => ({ kind: 'task', day: dates.today(new Date(record.completedAt)), at: record.completedAt, record }))
+    ]
+    if (audit?.generatedAt) items.push({ kind: 'audit', day: dates.today(new Date(audit.generatedAt)), at: audit.generatedAt, record: audit })
+    return items.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : feedTime(b.at) - feedTime(a.at)).slice(0, show)
+}
+
+function businessView(req, options) {
+    if (options.forceView) return options.forceView
+    if (['overview', 'timeline', 'audit'].includes(req.query.view)) return req.query.view
+    if (req.query.view === 'crm') return 'timeline'
+    if (req.query.auditNotice || req.query.auditError || req.query.analysisError === '1') return 'audit'
+    // Opening an editor or "Show older" belongs to the timeline.
+    if (req.query.editActivity !== undefined || req.query.editTask !== undefined || req.query.show) return 'timeline'
+    return 'overview'
+}
+
 async function renderBusiness(req, res, options = {}) {
     if (!req.session.userId) return res.redirect('/login')
     if (!mongoose.isObjectIdOrHexString(req.params.id)) return res.status(404).send('Prospect not found.')
+    // Unmigrated notes are moved on first view. A failure leaves them intact.
+    try { await migrateProspectNotes(req.params.id, req.session.userId) } catch {}
     const prospect = await Prospect.findOne({ _id: req.params.id, user: req.session.userId })
         .select('+desktopAnalysis.screenshot +websiteAudit').lean()
     if (!prospect) return res.status(404).send('Prospect not found.')
@@ -39,67 +132,58 @@ async function renderBusiness(req, res, options = {}) {
     } catch { prospect.website = null }
 
     const filter = ownerFilter(req)
-    const [activityCount, openTasks, completedTasks] = await Promise.all([
+    const show = requestedShow(options.show ?? req.query.show)
+    const [activityCount, completedCount, activities, completedTasks, openTasks] = await Promise.all([
         Activity.countDocuments(filter),
-        Task.find({ ...filter, completedAt: null }).sort({ dueOn: 1, createdAt: 1, _id: 1 }).lean(),
-        Task.find({ ...filter, completedAt: { $ne: null } }).sort({ completedAt: -1, _id: -1 }).limit(5).lean()
+        Task.countDocuments({ ...filter, completedAt: { $ne: null } }),
+        Activity.find(filter).sort({ occurredOn: -1, createdAt: -1, _id: -1 }).limit(show).lean(),
+        Task.find({ ...filter, completedAt: { $ne: null } }).sort({ completedAt: -1, _id: -1 }).limit(show).lean(),
+        Task.find({ ...filter, completedAt: null }).sort({ dueOn: 1, createdAt: 1, _id: 1 }).lean()
     ])
-    const activityPages = Math.max(1, Math.ceil(activityCount / 20))
-    const requestedPage = requestedActivityPage(options.activityPage ?? req.query.activityPage)
-    const activityPage = Math.min(activityPages, Math.max(1, requestedPage))
-    const activities = await Activity.find(filter).sort({ occurredOn: -1, createdAt: -1, _id: -1 })
-        .skip((activityPage - 1) * 20).limit(20).lean()
+    const audit = prospect.websiteAudit?.generatedAt ? prospect.websiteAudit : null
+    const feed = buildFeed({ activities, completedTasks, audit, show })
+    const feedTotal = activityCount + completedCount + (audit ? 1 : 0)
+
     const editId = options.activityEditId ?? req.query.editActivity
     let activityEdit = null
     if (editId !== undefined) {
         if (!mongoose.isObjectIdOrHexString(editId)) return res.status(404).send('Activity not found.')
-        activityEdit = await Activity.findOne({ ...filter, _id:editId }).lean()
+        activityEdit = await Activity.findOne({ ...filter, _id: editId, method: { $ne: 'stage' } }).lean()
         if (!activityEdit) return res.status(404).send('Activity not found.')
-        // A separate editor keeps entered text visible even if changing the
-        // date would move the record off the current timeline page.
         if (options.activityEditValues) activityEdit = { ...activityEdit, ...options.activityEditValues }
     }
     const taskEditId = options.taskEditId ?? req.query.editTask
     let taskEdit = null
     if (taskEditId !== undefined) {
         if (!mongoose.isObjectIdOrHexString(taskEditId)) return res.status(404).send('Follow-up not found.')
-        taskEdit = await Task.findOne({ ...filter, _id:taskEditId }).lean()
+        taskEdit = await Task.findOne({ ...filter, _id: taskEditId }).lean()
         if (!taskEdit) return res.status(404).send('Follow-up not found.')
         if (options.taskEditValues) taskEdit = { ...taskEdit, ...options.taskEditValues }
     }
-    // A normal visit starts on Overview. POST results and validation errors
-    // return users to the page containing the relevant form, even without JS.
-    const explicitView = ['overview', 'audit', 'crm'].includes(req.query.view)
-    let businessView = explicitView ? req.query.view : 'overview'
-    if (!explicitView) {
-        if (req.query.contactSaved === '1' || req.query.notesSaved === '1' || req.query.activitySaved === '1' || req.query.activityUpdated === '1' || req.query.activityDeleted === '1' || editId !== undefined || req.query.taskSaved === '1' ||
-            req.query.taskUpdated === '1' || req.query.taskDeleted === '1' || taskEditId !== undefined || req.query.activityPage) businessView = 'crm'
-        else if (req.query.auditNotice || req.query.auditError || req.query.analysisError === '1') businessView = 'audit'
-    }
-    if (activityEdit || taskEdit || options.contactError || options.activityError || options.activityEditError || options.activityDeleteError || options.taskError || options.taskEditError || options.taskDeleteError) businessView = 'crm'
+
     const currentDay = dates.today()
+    const stage = STAGES.includes(prospect.status) ? prospect.status : 'new'
     return res.status(options.status || 200).render('business', {
-        firstName: user.firstName, prospect, businessView,
-        notesSaved: req.query.notesSaved === '1', analysisError: req.query.analysisError === '1',
+        firstName: user.firstName, prospect, businessView: businessView(req, options),
+        analysisError: req.query.analysisError === '1',
         auditNotice: typeof req.query.auditNotice === 'string' ? req.query.auditNotice : '',
         auditError: typeof req.query.auditError === 'string' ? req.query.auditError : '',
         formatFindingText: options.formatFindingText,
         crm: {
-            contactValues: options.contactValues || prospect.contact || { name:'', role:'', email:'', phone:'' },
-            contactError: options.contactError || '', contactSaved: req.query.contactSaved === '1',
-            activities, activityCount, activityPage, activityPages, openTasks, openCount: openTasks.length, completedTasks,
+            stages: STAGES, stage, entryMethods: ENTRY_METHODS,
+            contactValues: options.contactValues || prospect.contact || { name: '', role: '', email: '', phone: '' },
+            contactError: options.contactError || '',
+            notice: NOTICES[req.query.notice] || '',
+            feed, feedTotal, show, hasMore: feedTotal > show, nextShow: Math.min(FEED_MAX, show + FEED_STEP),
+            openTasks, openCount: openTasks.length, nextTask: openTasks[0] || null,
+            lastContactOn: prospect.lastContactOn || null,
+            daysSinceContact: prospect.lastContactOn ? dates.daysBetween(prospect.lastContactOn, currentDay) : null,
             today: currentDay, formatDate: dates.formatDate,
             dueState: date => dates.dueState(date, currentDay),
-            activityError: options.activityError || '', taskError: options.taskError || '',
-            activityEdit, activityEditError:options.activityEditError || '', activityDeleteError:options.activityDeleteError || '',
-            activityUpdated:req.query.activityUpdated === '1', activityDeleted:req.query.activityDeleted === '1',
-            taskEdit, taskEditError:options.taskEditError || '', taskDeleteError:options.taskDeleteError || '',
-            taskDeleted:req.query.taskDeleted === '1',
-            taskErrorId: options.taskErrorId || '',
-            activityValues: options.activityValues || { method: 'email', occurredOn: currentDay, summary: '' },
-            taskValues: options.taskValues || { title: '', dueOn: currentDay },
-            activitySaved: req.query.activitySaved === '1', taskSaved: req.query.taskSaved === '1',
-            taskUpdated: req.query.taskUpdated === '1'
+            entryError: options.entryError || '',
+            entryValues: options.entryValues || { method: 'note', occurredOn: currentDay, summary: '', followUpTitle: '', followUpDueOn: '', stage: '' },
+            activityEdit, activityEditError: options.activityEditError || '', deleteError: options.deleteError || '',
+            taskEdit, taskEditError: options.taskEditError || '', taskError: options.taskError || '', taskErrorId: options.taskErrorId || ''
         }
     })
 }
@@ -124,140 +208,194 @@ async function dashboardData(userId) {
 function registerRoutes(app, formatFindingText) {
     const render = (req, res, options) => renderBusiness(req, res, { ...options, formatFindingText })
     const text = value => typeof value === 'string' ? value.trim() : ''
-    const activityValues = body => ({method:text(body?.method),occurredOn:text(body?.occurredOn),summary:text(body?.summary)})
-    const activityValidation = values => {
-        if (!METHODS.includes(values.method)) return 'Choose a contact method.'
-        if (!dates.isCalendarDate(values.occurredOn) || values.occurredOn > dates.today()) return 'Choose a valid activity date, today or earlier.'
-        if (!values.summary || values.summary.length > 2000) return 'Add a summary of 1–2,000 characters.'
+    const timeline = (req, params, hash = 'timeline-heading') =>
+        `/prospects/${req.params.id}?${new URLSearchParams({ view: 'timeline', ...params })}#${hash}`
+    const showParam = body => String(requestedShow(body?.show))
+
+    const entryValues = body => ({
+        method: text(body?.method), occurredOn: text(body?.occurredOn), summary: text(body?.summary),
+        followUpTitle: text(body?.followUpTitle), followUpDueOn: text(body?.followUpDueOn), stage: text(body?.stage)
+    })
+    const entryValidation = values => {
+        if (!ENTRY_METHODS.includes(values.method)) return 'Choose an entry type.'
+        if (!dates.isCalendarDate(values.occurredOn) || values.occurredOn > dates.today()) return 'Choose a date, today or earlier.'
+        if (!values.summary || values.summary.length > 5000) return 'Write 1 to 5,000 characters.'
         return ''
     }
-    const taskValues = body => ({title:text(body?.title),dueOn:text(body?.dueOn)})
-    const taskValidation = values => {
-        if (!values.title || values.title.length > 200) return 'Add a follow-up description of 1–200 characters.'
-        if (!dates.isCalendarDate(values.dueOn)) return 'Choose a valid follow-up date.'
+    const followUpValidation = values => {
+        if (!values.title || values.title.length > 200) return 'Give the follow-up a title, up to 200 characters.'
+        if (!dates.isCalendarDate(values.dueOn)) return 'Choose a follow-up date.'
         return ''
     }
+    const taskValues = body => ({ title: text(body?.title), dueOn: text(body?.dueOn) })
 
     app.post('/prospects/:id/contact', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
             const { values, error } = readContact(req.body)
-            if (error) return await render(req, res, { status:400, contactError:error, contactValues:values })
+            if (error) return await render(req, res, { status: 400, contactError: error, contactValues: values })
             try {
                 const prospect = await Prospect.findOneAndUpdate(
-                    { _id:req.params.id, user:req.session.userId },
-                    { $set:{ contact:values } },
-                    { returnDocument:'after', runValidators:true }
+                    { _id: req.params.id, user: req.session.userId },
+                    { $set: { contact: values } },
+                    { returnDocument: 'after', runValidators: true }
                 )
                 if (!prospect) return res.status(404).send('Prospect not found.')
             } catch {
-                return await render(req, res, { status:500, contactError:'Unable to save contact details. Please try again.', contactValues:values })
+                return await render(req, res, { status: 500, contactError: 'Couldn\'t save the contact. Try again.', contactValues: values })
             }
-            return res.redirect(303, `/prospects/${req.params.id}?view=crm&contactSaved=1#contact-heading`)
-        } catch { return res.status(500).send('Unable to save contact details. Please try again.') }
+            return res.redirect(303, timeline(req, { notice: 'contactSaved' }, 'summary-contact'))
+        } catch { return res.status(500).send('Couldn\'t save the contact. Try again.') }
     })
 
+    // The stage control in the summary band. Submitting the current stage is a no-op.
+    app.post('/prospects/:id/status', async (req, res) => {
+        try {
+            const prospect = await ownedProspect(req, res)
+            if (!prospect) return
+            const to = req.body?.status
+            if (!STAGES.includes(to)) return res.status(400).send('Choose a valid stage.')
+            const from = STAGES.includes(prospect.status) ? prospect.status : 'new'
+            let changed = false
+            try {
+                changed = await inTransaction(session => changeStage(session, { prospectId: req.params.id, userId: req.session.userId, from, to }))
+            } catch (error) {
+                if (!(error instanceof Conflict)) throw error
+            }
+            return res.redirect(303, timeline(req, changed ? { notice: 'stageSaved' } : {}))
+        } catch { return res.status(500).send('Couldn\'t update the stage. Try again.') }
+    })
+
+    // The composer: one entry, plus an optional follow-up and stage move.
+    // Everything saves together or nothing does.
     app.post('/prospects/:id/activities', async (req, res) => {
         try {
-            if (!await ownedProspect(req, res)) return
-            const values = activityValues(req.body)
-            const error = activityValidation(values)
-            if (error) return await render(req, res, { status: 400, activityError: error, activityValues: values })
+            const prospect = await ownedProspect(req, res)
+            if (!prospect) return
+            const values = entryValues(req.body)
+            const followUp = { title: values.followUpTitle, dueOn: values.followUpDueOn }
+            const wantsFollowUp = Boolean(followUp.title || followUp.dueOn)
+            const error = entryValidation(values) ||
+                (wantsFollowUp ? followUpValidation(followUp) : '') ||
+                (values.stage && !STAGES.includes(values.stage) ? 'Choose a valid stage.' : '')
+            const retry = (status, message) => render(req, res, { status, entryError: message, entryValues: values, forceView: 'timeline' })
+            if (error) return await retry(400, error)
+            const ids = { prospectId: req.params.id, userId: req.session.userId }
+            const from = STAGES.includes(prospect.status) ? prospect.status : 'new'
             try {
-                await Activity.create({ ...ownerFilter(req), ...values })
-            } catch {
-                return await render(req, res, { status: 500, activityError: 'Unable to save this activity. Please try again.', activityValues: values })
+                await inTransaction(async session => {
+                    await Activity.create([{ ...ownerFilter(req), method: values.method, occurredOn: values.occurredOn, summary: values.summary }], { session })
+                    if (wantsFollowUp) await Task.create([{ ...ownerFilter(req), ...followUp }], { session })
+                    if (values.stage) await changeStage(session, { ...ids, from, to: values.stage })
+                    if (CONTACT_METHODS.includes(values.method)) await refreshLastContact(ids.prospectId, ids.userId, session)
+                })
+            } catch (error) {
+                if (error instanceof Conflict) return await retry(409, 'The stage changed in another tab. Check it and save again.')
+                return await retry(500, 'Couldn\'t save this entry. Try again.')
             }
-            return res.redirect(303, `/prospects/${req.params.id}?activitySaved=1#activity-heading`)
-        } catch { return res.status(500).send('Unable to save this activity. Please try again.') }
+            return res.redirect(303, timeline(req, { notice: 'saved' }))
+        } catch { return res.status(500).send('Couldn\'t save this entry. Try again.') }
     })
 
     app.post('/prospects/:id/activities/:activityId/edit', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
             if (!mongoose.isObjectIdOrHexString(req.params.activityId)) return res.status(404).send('Activity not found.')
-            const filter = { ...ownerFilter(req), _id:req.params.activityId }
+            // Stage entries record what happened, so they can be deleted but not rewritten.
+            const filter = { ...ownerFilter(req), _id: req.params.activityId, method: { $ne: 'stage' } }
             if (!await Activity.exists(filter)) return res.status(404).send('Activity not found.')
-            const values = activityValues(req.body)
-            const page = String(requestedActivityPage(req.body?.activityPage))
-            const error = activityValidation(values)
-            const retry = (status,message) => render(req,res,{status,activityPage:page,activityEditId:req.params.activityId,
-                activityEditError:message,activityEditValues:values})
-            if (error) return await retry(400,error)
+            const values = entryValues(req.body)
+            const edit = { method: values.method, occurredOn: values.occurredOn, summary: values.summary }
+            const show = showParam(req.body)
+            const retry = (status, message) => render(req, res, { status, show, activityEditId: req.params.activityId,
+                activityEditError: message, activityEditValues: edit, forceView: 'timeline' })
+            const error = entryValidation(values)
+            if (error) return await retry(400, error)
             try {
-                const updated = await Activity.findOneAndUpdate(filter,{$set:values},{returnDocument:'after',runValidators:true})
+                const updated = await inTransaction(async session => {
+                    const row = await Activity.findOneAndUpdate(filter, { $set: edit }, { returnDocument: 'after', runValidators: true, session })
+                    if (row) await refreshLastContact(req.params.id, req.session.userId, session)
+                    return row
+                })
                 if (!updated) return res.status(404).send('Activity not found.')
-            } catch { return await retry(500,'Unable to update this activity. Please try again.') }
-            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&activityUpdated=1#activity-heading`)
-        } catch { return res.status(500).send('Unable to update this activity. Please try again.') }
+            } catch { return await retry(500, 'Couldn\'t update this entry. Try again.') }
+            return res.redirect(303, timeline(req, { show, notice: 'updated' }))
+        } catch { return res.status(500).send('Couldn\'t update this entry. Try again.') }
     })
 
+    // Any entry can be deleted, stage changes included. Deleting a stage
+    // entry removes the record only; the prospect keeps its current stage.
     app.post('/prospects/:id/activities/:activityId/delete', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
             if (!mongoose.isObjectIdOrHexString(req.params.activityId)) return res.status(404).send('Activity not found.')
-            const page = String(requestedActivityPage(req.body?.activityPage))
+            const show = showParam(req.body)
             try {
-                const removed = await Activity.findOneAndDelete({ ...ownerFilter(req), _id:req.params.activityId })
+                const removed = await inTransaction(async session => {
+                    const row = await Activity.findOneAndDelete({ ...ownerFilter(req), _id: req.params.activityId }, { session })
+                    if (row && CONTACT_METHODS.includes(row.method)) await refreshLastContact(req.params.id, req.session.userId, session)
+                    return row
+                })
                 if (!removed) return res.status(404).send('Activity not found.')
             } catch {
-                return await render(req,res,{status:500,activityPage:page,activityDeleteError:'Unable to delete this activity. Please try again.'})
+                return await render(req, res, { status: 500, show, deleteError: 'Couldn\'t delete this entry. Try again.', forceView: 'timeline' })
             }
-            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&activityDeleted=1#activity-heading`)
-        } catch { return res.status(500).send('Unable to delete this activity. Please try again.') }
+            return res.redirect(303, timeline(req, { show, notice: 'deleted' }))
+        } catch { return res.status(500).send('Couldn\'t delete this entry. Try again.') }
     })
 
+    // Kept for old links and the no-JS path. The composer creates follow-ups now.
     app.post('/prospects/:id/tasks', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
             const values = taskValues(req.body)
-            const error = taskValidation(values)
-            if (error) return await render(req, res, { status: 400, taskError: error, taskValues: values })
+            const error = followUpValidation(values)
+            if (error) return await render(req, res, { status: 400, taskError: error, forceView: 'timeline' })
             try {
                 await Task.create({ ...ownerFilter(req), ...values })
             } catch {
-                return await render(req, res, { status: 500, taskError: 'Unable to schedule this follow-up. Please try again.', taskValues: values })
+                return await render(req, res, { status: 500, taskError: 'Couldn\'t add this follow-up. Try again.', forceView: 'timeline' })
             }
-            return res.redirect(303, `/prospects/${req.params.id}?taskSaved=1#follow-ups-heading`)
-        } catch { return res.status(500).send('Unable to schedule this follow-up. Please try again.') }
+            return res.redirect(303, timeline(req, { notice: 'saved' }))
+        } catch { return res.status(500).send('Couldn\'t add this follow-up. Try again.') }
     })
 
     app.post('/prospects/:id/tasks/:taskId/edit', async (req, res) => {
         try {
-            if (!await ownedProspect(req,res)) return
+            if (!await ownedProspect(req, res)) return
             if (!mongoose.isObjectIdOrHexString(req.params.taskId)) return res.status(404).send('Follow-up not found.')
-            const filter = { ...ownerFilter(req), _id:req.params.taskId }
+            const filter = { ...ownerFilter(req), _id: req.params.taskId }
             if (!await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
             const values = taskValues(req.body)
-            const page = String(requestedActivityPage(req.body?.activityPage))
-            const retry = (status,message) => render(req,res,{status,activityPage:page,taskEditId:req.params.taskId,
-                taskEditError:message,taskEditValues:values})
-            const error = taskValidation(values)
-            if (error) return await retry(400,error)
+            const show = showParam(req.body)
+            const retry = (status, message) => render(req, res, { status, show, taskEditId: req.params.taskId,
+                taskEditError: message, taskEditValues: values, forceView: 'timeline' })
+            const error = followUpValidation(values)
+            if (error) return await retry(400, error)
             try {
-                const updated = await Task.findOneAndUpdate(filter,{$set:values},{returnDocument:'after',runValidators:true})
+                const updated = await Task.findOneAndUpdate(filter, { $set: values }, { returnDocument: 'after', runValidators: true })
                 if (!updated) return res.status(404).send('Follow-up not found.')
-            } catch { return await retry(500,'Unable to update this follow-up. Please try again.') }
-            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&taskUpdated=1#follow-ups-heading`)
-        } catch { return res.status(500).send('Unable to update this follow-up. Please try again.') }
+            } catch { return await retry(500, 'Couldn\'t update this follow-up. Try again.') }
+            return res.redirect(303, timeline(req, { show, notice: 'taskUpdated' }))
+        } catch { return res.status(500).send('Couldn\'t update this follow-up. Try again.') }
     })
 
     app.post('/prospects/:id/tasks/:taskId/delete', async (req, res) => {
         try {
-            if (!await ownedProspect(req,res)) return
+            if (!await ownedProspect(req, res)) return
             if (!mongoose.isObjectIdOrHexString(req.params.taskId)) return res.status(404).send('Follow-up not found.')
-            const page = String(requestedActivityPage(req.body?.activityPage))
+            const show = showParam(req.body)
             try {
-                const removed = await Task.findOneAndDelete({ ...ownerFilter(req), _id:req.params.taskId })
+                const removed = await inTransaction(session => Task.findOneAndDelete({ ...ownerFilter(req), _id: req.params.taskId }, { session }))
                 if (!removed) return res.status(404).send('Follow-up not found.')
             } catch {
-                return await render(req,res,{status:500,activityPage:page,taskDeleteError:'Unable to delete this follow-up. Please try again.'})
+                return await render(req, res, { status: 500, show, deleteError: 'Couldn\'t delete this follow-up. Try again.', forceView: 'timeline' })
             }
-            return res.redirect(303,`/prospects/${req.params.id}?view=crm&activityPage=${page}&taskDeleted=1#follow-ups-heading`)
-        } catch { return res.status(500).send('Unable to delete this follow-up. Please try again.') }
+            return res.redirect(303, timeline(req, { show, notice: 'taskDeleted' }))
+        } catch { return res.status(500).send('Couldn\'t delete this follow-up. Try again.') }
     })
 
-    // Kept for existing links; the new editor handles both title and date.
+    // Kept for existing links; the editor handles both title and date.
     app.post('/prospects/:id/tasks/:taskId/reschedule', async (req, res) => {
         try {
             if (!await ownedProspect(req, res)) return
@@ -266,12 +404,12 @@ function registerRoutes(app, formatFindingText) {
             if (!await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
             const dueOn = text(req.body?.dueOn)
             if (!dates.isCalendarDate(dueOn)) {
-                return await render(req, res, { status: 400, taskError: 'Choose a valid date for the follow-up.', taskErrorId: req.params.taskId })
+                return await render(req, res, { status: 400, taskError: 'Choose a follow-up date.', taskErrorId: req.params.taskId, forceView: 'timeline' })
             }
             const task = await Task.findOneAndUpdate(filter, { $set: { dueOn } }, { returnDocument: 'after', runValidators: true })
             if (!task) return res.status(404).send('Follow-up not found.')
-            return res.redirect(303, `/prospects/${req.params.id}?taskUpdated=1#follow-ups-heading`)
-        } catch { return res.status(500).send('Unable to reschedule this follow-up. Please try again.') }
+            return res.redirect(303, timeline(req, { notice: 'taskUpdated' }))
+        } catch { return res.status(500).send('Couldn\'t reschedule this follow-up. Try again.') }
     })
 
     for (const action of ['complete', 'reopen']) {
@@ -289,9 +427,9 @@ function registerRoutes(app, formatFindingText) {
                 if (!task && !await Task.exists(filter)) return res.status(404).send('Follow-up not found.')
                 const destination = req.body?.returnTo === 'dashboard'
                     ? '/dashboard#follow-ups-heading'
-                    : `/prospects/${req.params.id}?view=crm&activityPage=${requestedActivityPage(req.body?.activityPage)}&taskUpdated=1#follow-ups-heading`
+                    : timeline(req, { show: showParam(req.body), notice: 'taskUpdated' })
                 return res.redirect(303, destination)
-            } catch { return res.status(500).send('Unable to update this follow-up. Please try again.') }
+            } catch { return res.status(500).send('Couldn\'t update this follow-up. Try again.') }
         })
     }
 }
@@ -313,4 +451,7 @@ async function deleteProspect(prospectId, userId) {
     } finally { await session.endSession() }
 }
 
-module.exports = { registerRoutes, renderBusiness, dashboardData, deleteProspect }
+module.exports = {
+    registerRoutes, renderBusiness, dashboardData, deleteProspect,
+    migrateProspectNotes, refreshLastContact, changeStage, inTransaction, buildFeed, STAGES
+}

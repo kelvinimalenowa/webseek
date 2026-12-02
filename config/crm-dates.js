@@ -25,3 +25,11 @@ function dueState(dueOn, currentDay = today()) {
 }
 
 module.exports = { isCalendarDate, today, formatDate, dueState }
+
+// Whole calendar days from `from` to `to` (both YYYY-MM-DD).
+function daysBetween(from, to) {
+    if (!isCalendarDate(from) || !isCalendarDate(to)) return null
+    return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000)
+}
+
+module.exports.daysBetween = daysBetween

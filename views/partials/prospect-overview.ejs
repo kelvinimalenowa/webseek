@@ -1,0 +1,34 @@
+<%
+  const savedAudit = prospect.websiteAudit?.report?.version === 2 ? prospect.websiteAudit : null
+  const summary = savedAudit?.report.summary || ''
+  const summaryPreview = summary.length > 350 ? summary.slice(0, 350).replace(/\s+\S*$/, '') + '…' : summary
+  const priorities = savedAudit?.report.topPriorities || []
+%>
+<div class="overview">
+  <section class="app-panel overview-panel" aria-labelledby="preview-heading">
+    <h2 class="overview-heading" id="preview-heading">Website</h2>
+    <% if (websiteUrl && hasScreenshot) { %>
+    <figure class="business-preview-figure overview-frame"><div class="overview-chrome" aria-hidden="true"><span></span><span></span><span></span><em><%= (websiteUrl || "").replace(/^https?:\/\//, "").replace(/\/$/, "") %></em></div><a href="<%= websiteUrl %>" target="_blank" rel="noopener noreferrer" aria-label="Open website for <%= prospect.name %> in a new tab"><img src="<%= screenshot %>" alt="Desktop preview of <%= prospect.name %>'s website" decoding="async"></a></figure>
+    <% } else if (websiteUrl) { %>
+    <div class="overview-empty"><p>No screenshot yet.</p><a class="summary-link" href="<%= businessPath %>?view=audit#analysis-heading">Run audit</a></div>
+    <% } else { %>
+    <div class="overview-empty"><p>No website listed. A new site could be the pitch.</p></div>
+    <% } %>
+  </section>
+
+  <section class="app-panel overview-panel" aria-labelledby="glance-heading">
+    <h2 class="overview-heading" id="glance-heading">Audit at a glance</h2>
+    <% if (savedAudit) { %>
+    <p class="overview-summary"><%= summaryPreview %></p>
+    <% if (priorities.length) { %>
+    <h3 class="overview-subheading">Top priorities</h3>
+    <ol class="overview-priorities">
+      <% priorities.slice(0, 2).forEach((priority, index) => { %><li><span class="overview-num"><%= index + 1 %></span><a href="<%= businessPath %>?view=audit#audit-priority-<%= index %>"><%= priority.title %></a><% if (priority.category) { %><span class="overview-chip"><%= priority.category %></span><% } %></li><% }) %>
+    </ol>
+    <% } %>
+    <a class="summary-link overview-more" href="<%= businessPath %>?view=audit#audit-report-heading">Full report</a>
+    <% } else { %>
+    <div class="overview-empty"><p>No report yet.</p><% if (websiteUrl) { %><a class="summary-link" href="<%= businessPath %>?view=audit#analysis-heading">Run audit</a><% } %></div>
+    <% } %>
+  </section>
+</div>

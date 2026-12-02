@@ -1,0 +1,126 @@
+<%
+  const typeLabels = { note:'Note', email:'Email', phone:'Call', meeting:'Meeting', other:'Other' }
+  const stageLabel = value => value ? value.charAt(0).toUpperCase() + value.slice(1) : ''
+  const values = crm.entryValues
+  const composerTypes = values.method === 'other' ? [...crm.entryMethods] : crm.entryMethods.filter(method => method !== 'other')
+  const followUpOpen = Boolean(values.followUpTitle || values.followUpDueOn)
+  const editedAt = record => {
+    const created = record.createdAt ? new Date(record.createdAt) : null
+    const updated = record.updatedAt ? new Date(record.updatedAt) : null
+    return created && updated && Number.isFinite(updated.getTime()) && updated - created > 1000 ? updated : null
+  }
+%>
+<div class="timeline" id="crm-record-actions">
+  <h2 class="app-sr-only" id="timeline-heading">Timeline</h2>
+  <% if (crm.notice) { %><p class="crm-notice" role="status"><%= crm.notice %></p><% } %>
+  <% if (crm.deleteError) { %><p class="crm-error" role="alert"><%= crm.deleteError %></p><% } %>
+  <% if (crm.taskError) { %><p class="crm-error" role="alert"><%= crm.taskError %></p><% } %>
+
+  <% if (crm.activityEdit) { %>
+  <section class="crm-activity-editor" id="activity-editor" aria-labelledby="activity-editor-heading">
+    <h3 id="activity-editor-heading">Edit entry</h3>
+    <% if (crm.activityEditError) { %><p class="crm-error" id="activity-edit-error" role="alert"><%= crm.activityEditError %></p><% } %>
+    <form class="crm-form" action="<%= businessPath %>/activities/<%= crm.activityEdit._id %>/edit" method="POST" <%- crm.activityEditError ? 'aria-describedby="activity-edit-error"' : '' %>>
+      <input type="hidden" name="show" value="<%= crm.show %>">
+      <div class="crm-form-row">
+        <div><label for="edit-activity-method">Type</label><select id="edit-activity-method" name="method" required>
+          <% crm.entryMethods.forEach(method => { %><option value="<%= method %>" <%= crm.activityEdit.method === method ? 'selected' : '' %>><%= typeLabels[method] %></option><% }) %>
+        </select></div>
+        <div><label for="edit-activity-date">Date</label><input id="edit-activity-date" name="occurredOn" type="date" value="<%= crm.activityEdit.occurredOn %>" max="<%= crm.today %>" required></div>
+      </div>
+      <div><label for="edit-activity-summary">Entry</label><textarea id="edit-activity-summary" name="summary" rows="4" maxlength="5000" required><%= crm.activityEdit.summary %></textarea></div>
+      <div class="crm-edit-actions"><button class="app-primary-link" type="submit">Save changes</button><a class="crm-secondary-button" href="<%= businessPath %>?view=timeline&amp;show=<%= crm.show %>#timeline-heading">Cancel</a></div>
+    </form>
+  </section>
+  <% } %>
+
+  <% if (crm.taskEdit) { %>
+  <section class="crm-task-editor" id="task-editor" aria-labelledby="task-editor-heading">
+    <h3 id="task-editor-heading">Edit follow-up</h3>
+    <% if (crm.taskEditError) { %><p class="crm-error" id="task-edit-error" role="alert"><%= crm.taskEditError %></p><% } %>
+    <form class="crm-form" action="<%= businessPath %>/tasks/<%= crm.taskEdit._id %>/edit" method="POST" <%- crm.taskEditError ? 'aria-describedby="task-edit-error"' : '' %>>
+      <input type="hidden" name="show" value="<%= crm.show %>">
+      <div class="crm-form-row">
+        <div><label for="edit-task-title">Follow-up</label><input id="edit-task-title" name="title" type="text" maxlength="200" value="<%= crm.taskEdit.title %>" required></div>
+        <div><label for="edit-task-due">Due</label><input id="edit-task-due" name="dueOn" type="date" value="<%= crm.taskEdit.dueOn %>" required></div>
+      </div>
+      <div class="crm-edit-actions"><button class="app-primary-link" type="submit">Save changes</button><a class="crm-secondary-button" href="<%= businessPath %>?view=timeline&amp;show=<%= crm.show %>#timeline-heading">Cancel</a></div>
+    </form>
+  </section>
+  <% } %>
+
+  <form class="composer" id="composer" action="<%= businessPath %>/activities" method="POST" data-composer data-current-stage="<%= crm.stage %>" <%- crm.entryError ? 'aria-describedby="composer-error"' : '' %>>
+    <% if (crm.entryError) { %><p class="crm-error" id="composer-error" role="alert"><%= crm.entryError %></p><% } %>
+    <fieldset class="composer-types">
+      <legend class="app-sr-only">Entry type</legend>
+      <% composerTypes.forEach(method => { %>
+      <label><input type="radio" name="method" value="<%= method %>" <%= values.method === method ? 'checked' : '' %> required><span><%= typeLabels[method] %></span></label>
+      <% }) %>
+    </fieldset>
+    <label class="app-sr-only" for="entry-summary">Entry</label>
+    <textarea id="entry-summary" name="summary" rows="3" maxlength="5000" placeholder="What happened?" required><%= values.summary %></textarea>
+    <div class="composer-options">
+      <div><label for="entry-date">Date</label><input id="entry-date" name="occurredOn" type="date" value="<%= values.occurredOn %>" max="<%= crm.today %>" required></div>
+      <div><label for="entry-stage">Stage</label><select id="entry-stage" name="stage" data-stage-select>
+        <option value="">Keep <%= stageLabel(crm.stage) %></option>
+        <% crm.stages.filter(stage => stage !== crm.stage).forEach(stage => { %><option value="<%= stage %>" <%= values.stage === stage ? 'selected' : '' %>>Move to <%= stageLabel(stage) %></option><% }) %>
+      </select></div>
+    </div>
+    <details class="composer-follow-up" id="composer-follow-up" <%= followUpOpen ? 'open' : '' %>>
+      <summary>Add follow-up</summary>
+      <div class="composer-options">
+        <div><label for="follow-up-title">Follow-up</label><input id="follow-up-title" name="followUpTitle" type="text" maxlength="200" value="<%= values.followUpTitle %>" placeholder="Send proposal"></div>
+        <div><label for="follow-up-due">Due</label><input id="follow-up-due" name="followUpDueOn" type="date" value="<%= values.followUpDueOn %>"></div>
+      </div>
+    </details>
+    <button class="app-primary-link" type="submit">Save</button>
+  </form>
+
+  <% if (crm.openTasks.length) { %>
+  <section class="timeline-open" aria-labelledby="follow-ups-heading">
+    <h3 class="timeline-heading" id="follow-ups-heading">Open follow-ups</h3>
+    <ul class="timeline-tasks">
+      <% crm.openTasks.forEach(task => { const state = crm.dueState(task.dueOn) %>
+      <li>
+        <form action="<%= businessPath %>/tasks/<%= task._id %>/complete" method="POST"><input type="hidden" name="show" value="<%= crm.show %>"><button class="timeline-check" type="submit" aria-label="Mark done: <%= task.title %>"></button></form>
+        <div class="timeline-task-text"><strong><%= task.title %></strong><span class="crm-due-badge" data-due="<%= state %>"><%= state === 'overdue' ? 'Overdue' : state === 'today' ? 'Today' : crm.formatDate(task.dueOn) %></span></div>
+        <%- include('crm-record-actions', { kind:'task', record:task, businessPath }) %>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
+
+  <% if (crm.feed.length === 0) { %>
+  <p class="crm-empty">Nothing logged yet.</p>
+  <% } else { %>
+  <ol class="feed">
+    <% crm.feed.forEach(item => { const record = item.record %>
+    <li class="feed-item" data-kind="<%= item.kind === 'entry' ? record.method : item.kind %>">
+      <div class="crm-record-heading">
+        <div class="feed-meta">
+          <% if (item.kind === 'entry') { %>
+          <strong><%= typeLabels[record.method] || 'Entry' %></strong><% if (record.importedFrom === 'notes') { %><span class="feed-tag">From notes</span><% } %>
+          <% } else if (item.kind === 'stage') { %>
+          <strong>Stage</strong><span><%= stageLabel(record.fromStage) %> → <%= stageLabel(record.toStage) %></span>
+          <% } else if (item.kind === 'task') { %>
+          <strong>Follow-up done</strong>
+          <% } else { %>
+          <strong>Website audit</strong><a href="<%= businessPath %>?view=audit#analysis-heading">View report</a>
+          <% } %>
+          <time datetime="<%= item.day %>"><%= crm.formatDate(item.day) %></time>
+        </div>
+        <% if (item.kind === 'entry' || item.kind === 'stage') { %><%- include('crm-record-actions', { kind:'activity', record, businessPath }) %><% } %>
+        <% if (item.kind === 'task') { %><%- include('crm-record-actions', { kind:'task', record, businessPath }) %><% } %>
+      </div>
+      <% if (item.kind === 'entry') { %><p class="crm-entry-text"><%= record.summary %></p><% } %>
+      <% if (item.kind === 'task') { %><p class="crm-entry-text"><%= record.title %></p><% } %>
+      <% if (item.kind === 'audit' && record.report?.summary) { %><p class="crm-entry-text feed-clamp"><%= record.report.summary %></p><% } %>
+      <% const edited = item.kind === 'entry' ? editedAt(record) : null %>
+      <% if (edited) { %><p class="crm-edited">Edited <time datetime="<%= edited.toISOString() %>"><%= edited.toLocaleDateString('en-US', { timeZone:'America/New_York', month:'short', day:'numeric', year:'numeric' }) %></time></p><% } %>
+    </li>
+    <% }) %>
+  </ol>
+  <% if (crm.hasMore) { %><a class="feed-more" href="<%= businessPath %>?view=timeline&amp;show=<%= crm.nextShow %>#timeline-heading">Show older</a><% } %>
+  <% } %>
+</div>

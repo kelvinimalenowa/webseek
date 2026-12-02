@@ -1,18 +1,19 @@
 <%
   const isTask = kind === 'task'
-  const recordType = isTask ? 'follow-up' : 'activity'
-  const recordPath = `/prospects/${prospect._id}/${isTask ? 'tasks' : 'activities'}/${record._id}`
+  const isStage = !isTask && record.method === 'stage'
+  const recordType = isTask ? 'follow-up' : 'entry'
+  const recordPath = `${businessPath}/${isTask ? 'tasks' : 'activities'}/${record._id}`
   const editParam = isTask ? 'editTask' : 'editActivity'
   const editorId = isTask ? 'task-editor' : 'activity-editor'
-  const recordLabel = String(isTask ? record.title : record.summary).replace(/\s+/g,' ').slice(0,80)
+  const recordLabel = String(isTask ? record.title : isStage ? `stage change to ${record.toStage}` : record.summary).replace(/\s+/g,' ').slice(0,80)
 %>
 <details class="crm-actions-menu" data-crm-menu>
   <summary aria-label="Actions for <%= recordType %>: <%= recordLabel %>"><span aria-hidden="true">⋯</span></summary>
   <div class="crm-actions-panel">
-    <a href="/prospects/<%= prospect._id %>?view=crm&amp;activityPage=<%= crm.activityPage %>&amp;<%= editParam %>=<%= record._id %>#<%= editorId %>">Edit <%= recordType %></a>
+    <% if (!isStage) { %><a href="<%= businessPath %>?view=timeline&amp;show=<%= crm.show %>&amp;<%= editParam %>=<%= record._id %>#<%= editorId %>">Edit</a><% } %>
     <% if (isTask) { %>
-    <form action="<%= recordPath %>/<%= record.completedAt ? 'reopen' : 'complete' %>" method="POST"><input type="hidden" name="activityPage" value="<%= crm.activityPage %>"><button type="submit"><%= record.completedAt ? 'Reopen follow-up' : 'Mark complete' %></button></form>
+    <form action="<%= recordPath %>/<%= record.completedAt ? 'reopen' : 'complete' %>" method="POST"><input type="hidden" name="show" value="<%= crm.show %>"><button type="submit"><%= record.completedAt ? 'Reopen' : 'Mark done' %></button></form>
     <% } %>
-    <form action="<%= recordPath %>/delete" method="POST" onsubmit="return confirm('<%= isTask ? 'Delete this follow-up? This cannot be undone.' : 'Delete this activity entry? This cannot be undone.' %>')"><input type="hidden" name="activityPage" value="<%= crm.activityPage %>"><button class="crm-menu-danger" type="submit">Delete <%= recordType %></button></form>
+    <form action="<%= recordPath %>/delete" method="POST" onsubmit="return confirm('<%= isTask ? 'Delete this follow-up?' : isStage ? 'Delete this stage change from the timeline? The current stage stays the same.' : 'Delete this entry?' %>')"><input type="hidden" name="show" value="<%= crm.show %>"><button class="crm-menu-danger" type="submit">Delete</button></form>
   </div>
 </details>

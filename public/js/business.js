@@ -2,7 +2,7 @@
 ;(() => {
     const root = document.getElementById('app-content')
     if (!root?.dataset.businessView) return
-    const views = ['overview', 'audit', 'crm']
+    const views = ['overview', 'timeline', 'audit']
     const initialView = root.dataset.businessView
     const panels = [...root.querySelectorAll('[data-business-panel]')]
     const tabs = [...root.querySelectorAll('[data-business-tab]')]
@@ -32,13 +32,17 @@
             target.scrollIntoView({ block: 'start' })
         }
     }
+    const viewFor = (url, target) => {
+        const panel = target?.closest('[data-business-panel]')
+        if (panel) return panel.dataset.businessPanel
+        const view = url.searchParams.get('view')
+        return view === 'crm' ? 'timeline' : views.includes(view) ? view : null
+    }
     const applyLocation = () => {
         const url = new URL(window.location.href)
         const target = hashTarget(url)
-        const targetPanel = target?.closest('[data-business-panel]')
-        const view = targetPanel?.dataset.businessPanel || url.searchParams.get('view')
-        activate(views.includes(view) ? view : initialView)
-        if (targetPanel) reveal(target)
+        activate(viewFor(url, target) || initialView)
+        if (target && root.contains(target)) reveal(target)
     }
     root.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -47,24 +51,21 @@
         const url = new URL(link.href, window.location.href)
         const current = new URL(window.location.href)
         if (url.origin !== current.origin || url.pathname !== current.pathname) return
-        // Pagination must fetch the requested records from the server.
-        if (url.searchParams.get('activityPage') !== current.searchParams.get('activityPage')) return
-        // Opening/cancelling an editor needs a fresh, ownership-checked record.
-        if (url.searchParams.get('editActivity') !== current.searchParams.get('editActivity')) return
-        if (url.searchParams.get('editTask') !== current.searchParams.get('editTask')) return
+        // These need fresh records from the server.
+        for (const key of ['show', 'editActivity', 'editTask']) {
+            if (url.searchParams.get(key) !== current.searchParams.get(key)) return
+        }
         const target = hashTarget(url)
-        const targetPanel = target?.closest('[data-business-panel]')
-        const view = targetPanel?.dataset.businessPanel || url.searchParams.get('view')
-        if (!views.includes(view)) return
+        const view = viewFor(url, target)
+        if (!view) return
         event.preventDefault()
         activate(view)
         url.searchParams.set('view', view)
-        // Notices describe a completed POST; manual navigation clears them from
-        // future refresh URLs, without modifying any saved data.
-        for (const key of ['auditNotice','auditError','analysisError','notesSaved','contactSaved','activitySaved','activityUpdated','activityDeleted','taskSaved','taskUpdated','taskDeleted']) url.searchParams.delete(key)
+        // Notices describe a finished POST, so don't keep them on refresh.
+        for (const key of ['auditNotice', 'auditError', 'analysisError', 'notice']) url.searchParams.delete(key)
         if (url.href !== current.href) window.history.pushState(null, '', url.href)
-        if (targetPanel) reveal(target)
-        else root.querySelector('.app-workspace-header').scrollIntoView({ block: 'start' })
+        if (target) reveal(target)
+        else root.scrollIntoView({ block: 'start' })
     })
     for (const [index, tab] of tabs.entries()) {
         tab.addEventListener('keydown', event => {
@@ -83,12 +84,38 @@
     applyLocation()
 })();
 
+// Stage saves as soon as it changes. Without JS the Save button stays.
+;(() => {
+    const form = document.querySelector('[data-stage-form]')
+    if (!form) return
+    const select = form.querySelector('select')
+    form.querySelector('[data-stage-save]').hidden = true
+    select.addEventListener('change', () => form.requestSubmit ? form.requestSubmit() : form.submit())
+})();
+
+// Logging outreach on a New prospect suggests moving it to Contacted.
+// The suggestion stops once the person picks a stage themselves.
+;(() => {
+    const form = document.querySelector('[data-composer]')
+    if (!form) return
+    const select = form.querySelector('[data-stage-select]')
+    if (!select || form.dataset.currentStage !== 'new') return
+    let touched = select.value !== ''
+    select.addEventListener('change', () => { touched = true })
+    const suggest = () => {
+        if (touched) return
+        const method = form.querySelector('input[name="method"]:checked')?.value
+        select.value = method && method !== 'note' ? 'contacted' : ''
+    }
+    form.addEventListener('change', event => { if (event.target.name === 'method') suggest() })
+    suggest()
+})();
+
 // Native details menus work without JS; these enhancements close other menus,
 // dismiss on outside click/focus, and return focus to the opener on Escape.
 ;(() => {
-    const root = document.getElementById('crm-record-actions')
-    if (!root) return
-    const menus = [...root.querySelectorAll('[data-crm-menu]')]
+    const menus = [...document.querySelectorAll('[data-crm-menu]')]
+    if (!menus.length) return
     for (const menu of menus) {
         menu.addEventListener('toggle', () => {
             if (!menu.open) return
@@ -129,8 +156,6 @@
     const message = document.getElementById('business-analysis-message')
     const elapsed = document.getElementById('business-analysis-elapsed')
     const reports = document.getElementById('business-analysis-reports')
-    const mode = document.getElementById('audit-mode')
-    const hint = document.getElementById('business-analysis-hint')
 
     if (!form || !button || !loading || !message || !elapsed || !reports) return
 
@@ -138,12 +163,6 @@
     let timer = null
     let startedAt = 0
     const idleLabel = button.textContent
-    const updateHint = () => {
-        if (hint) hint.textContent = mode?.value === 'content'
-            ? 'Generates a saved homepage content report without new PageSpeed measurements.'
-            : 'Generates a saved website report with both device checks. This may take a few minutes.'
-    }
-    mode?.addEventListener('change', updateHint)
 
     function reset() {
         clearInterval(timer)
@@ -156,7 +175,6 @@
         loading.hidden = true
         elapsed.textContent = '0:00'
         message.textContent = 'Preparing your website report…'
-        updateHint()
     }
 
     form.addEventListener('submit', event => {

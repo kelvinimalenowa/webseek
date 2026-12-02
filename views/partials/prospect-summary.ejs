@@ -1,0 +1,96 @@
+<%
+  const stageLabel = value => value.charAt(0).toUpperCase() + value.slice(1)
+  const path = ['new', 'contacted', 'interested', 'won']
+  const stepIndex = path.indexOf(crm.stage)
+  const contact = prospect.contact || {}
+  const hasContact = Boolean(contact.name || contact.role || contact.email || contact.phone)
+  const contactValues = crm.contactValues || contact
+  const scores = prospect.mobileAnalysis || {}
+  const score = value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null
+  const next = crm.nextTask
+  const nextState = next ? crm.dueState(next.dueOn) : ''
+  const days = crm.daysSinceContact
+%>
+<section class="summary" aria-label="Prospect summary">
+  <div class="summary-head">
+    <span class="summary-mark" aria-hidden="true"><%= (prospect.name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase() %></span>
+    <div>
+    <div class="summary-title"><h1><%= prospect.name %></h1><span class="summary-pill"><%= stageLabel(crm.stage) %></span></div>
+    <p>
+      <%= [prospect.industry, prospect.location].filter(Boolean).join(' · ') || 'Saved business' %>
+      <% if (websiteUrl) { %> · <a class="summary-link" href="<%= websiteUrl %>" target="_blank" rel="noopener noreferrer"><%= websiteLabel %><span class="app-sr-only"> (opens in a new tab)</span></a><% } else { %> · No website<% } %>
+    </p>
+    </div>
+  </div>
+
+  <div class="summary-strip">
+    <section class="summary-cell" aria-labelledby="summary-stage-label">
+      <h2 class="summary-label" id="summary-stage-label">Stage</h2>
+      <div class="stage-bar" data-lost="<%= crm.stage === 'lost' %>" aria-hidden="true">
+        <% path.forEach((step, index) => { %><span <%- stepIndex >= index ? 'data-done' : '' %>></span><% }) %>
+      </div>
+      <form class="summary-stage-form" action="<%= businessPath %>/status" method="POST" data-stage-form>
+        <label class="app-sr-only" for="summary-stage">Stage</label>
+        <select id="summary-stage" name="status">
+          <% crm.stages.forEach(stage => { %><option value="<%= stage %>" <%= crm.stage === stage ? 'selected' : '' %>><%= stageLabel(stage) %></option><% }) %>
+        </select>
+        <button class="summary-button" type="submit" data-stage-save>Save</button>
+      </form>
+    </section>
+
+    <section class="summary-cell" data-due="<%= nextState %>" aria-labelledby="summary-next-label">
+      <h2 class="summary-label" id="summary-next-label">Next step</h2>
+      <% if (next) { %>
+      <p class="summary-value"><%= next.title %></p>
+      <p class="summary-due" data-due="<%= nextState %>"><%= nextState === 'overdue' ? 'Overdue · ' : nextState === 'today' ? 'Due today · ' : 'Due ' %><time datetime="<%= next.dueOn %>"><%= crm.formatDate(next.dueOn) %></time></p>
+      <form action="<%= businessPath %>/tasks/<%= next._id %>/complete" method="POST"><input type="hidden" name="show" value="<%= crm.show %>"><button class="summary-button" type="submit">Done</button></form>
+      <% } else { %>
+      <p class="summary-muted">None set</p>
+      <a class="summary-link" href="<%= businessPath %>?view=timeline#composer-follow-up">Add follow-up</a>
+      <% } %>
+    </section>
+
+    <section class="summary-cell" id="summary-contact" aria-labelledby="contact-heading">
+      <h2 class="summary-label" id="contact-heading">Contact</h2>
+      <% if (hasContact) { %>
+      <dl class="summary-contact">
+        <% if (contact.name || contact.role) { %><div><dt class="app-sr-only">Name</dt><dd class="summary-value"><%= [contact.name, contact.role].filter(Boolean).join(', ') %></dd></div><% } %>
+        <% if (contact.email) { %><div><dt class="app-sr-only">Email</dt><dd title="<%= contact.email %>"><a class="summary-link" href="mailto:<%= contact.email %>"><%= contact.email %></a></dd></div><% } %>
+        <% if (contact.phone) { %><div><dt class="app-sr-only">Phone</dt><dd><a class="summary-link" href="tel:<%= contact.phone.replace(/[^\d+]/g, '') %>"><%= contact.phone %></a></dd></div><% } %>
+      </dl>
+      <% } else { %><p class="summary-muted">No contact yet</p><% } %>
+      <details class="summary-edit" data-crm-menu <%= crm.contactError ? 'open' : '' %>>
+        <summary><%= hasContact ? 'Edit' : 'Add contact' %></summary>
+        <div class="summary-popover">
+          <% if (crm.contactError) { %><p id="contact-error" class="crm-error" role="alert"><%= crm.contactError %></p><% } %>
+          <form class="crm-form summary-form" action="<%= businessPath %>/contact" method="POST" autocomplete="off" <%- crm.contactError ? 'aria-describedby="contact-error"' : '' %>>
+            <div><label for="contact-name">Name</label><input id="contact-name" name="contactName" type="text" maxlength="120" value="<%= contactValues.name || '' %>"></div>
+            <div><label for="contact-role">Role</label><input id="contact-role" name="contactRole" type="text" maxlength="120" value="<%= contactValues.role || '' %>"></div>
+            <div><label for="contact-email">Email</label><input id="contact-email" name="contactEmail" type="email" maxlength="254" value="<%= contactValues.email || '' %>" spellcheck="false" autocapitalize="none"></div>
+            <div><label for="contact-phone">Phone</label><input id="contact-phone" name="contactPhone" type="tel" maxlength="60" value="<%= contactValues.phone || '' %>"></div>
+            <button class="app-primary-link" type="submit">Save contact</button>
+          </form>
+        </div>
+      </details>
+    </section>
+
+    <section class="summary-cell" aria-labelledby="summary-contacted-label">
+      <h2 class="summary-label" id="summary-contacted-label">Last contact</h2>
+      <% if (crm.lastContactOn) { %>
+      <p class="summary-value"><time datetime="<%= crm.lastContactOn %>"><%= crm.formatDate(crm.lastContactOn) %></time></p>
+      <p class="summary-muted"><%= days === 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago` %></p>
+      <% } else { %><p class="summary-muted">Never</p><% } %>
+    </section>
+
+    <section class="summary-cell" aria-labelledby="summary-scores-label">
+      <h2 class="summary-label" id="summary-scores-label">Mobile scores</h2>
+      <% if ([scores.performance, scores.seo, scores.accessibility].some(value => score(value) !== null)) { %>
+      <dl class="summary-scores">
+        <% [['Speed', scores.performance], ['SEO', scores.seo], ['A11y', scores.accessibility]].forEach(([label, value]) => { %>
+        <div><dt><%= label %></dt><dd><%= score(value) ?? 'n/a' %></dd><span class="summary-meter" style="--fill: <%= score(value) ?? 0 %>%"></span></div>
+        <% }) %>
+      </dl>
+      <% } else { %><p class="summary-muted">Not run yet</p><a class="summary-link" href="<%= businessPath %>?view=audit#analysis-heading">Run audit</a><% } %>
+    </section>
+  </div>
+</section>
