@@ -54,6 +54,7 @@
             <tr>
               <th scope="col">Business</th>
               <th scope="col">Stage</th>
+              <th scope="col" class="pipeline-num">Value</th>
               <th scope="col">Last contact</th>
               <th scope="col">Next step</th>
               <th scope="col" class="pipeline-num">Mobile</th>
@@ -76,6 +77,9 @@
                   <span class="pipeline-dots" data-lost="<%= prospect.stage === 'lost' %>" aria-hidden="true"><% path.forEach((_, index) => { %><span <%- step >= index ? 'data-done' : '' %>></span><% }) %></span>
                   <%= stageLabel(prospect.stage) %>
                 </span>
+              </td>
+              <td data-label="Value" class="pipeline-num">
+                <% if (typeof prospect.estimatedValue === 'number') { %><span class="pipeline-value"><%= list.formatMoney(prospect.estimatedValue) %></span><% } else { %><span class="pipeline-muted">Not set</span><% } %>
               </td>
               <td data-label="Last contact">
                 <% if (prospect.lastContactOn) { %>

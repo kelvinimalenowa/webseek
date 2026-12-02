@@ -42,12 +42,13 @@
           <span><strong><%= today.upcoming.length %></strong> this week</span>
         </p>
         <section class="today-pipeline" aria-label="Pipeline">
+          <p class="pipe-totals"><span>Open pipeline <strong><%= today.formatMoney(today.openValue) %></strong></span><span>Won <strong><%= today.formatMoney(today.wonValue) %></strong></span></p>
           <div class="pipe-bar" aria-hidden="true">
             <% today.stages.forEach(stage => { if (today.counts[stage]) { %><span data-stage="<%= stage %>" style="flex-grow: <%= today.counts[stage] %>"></span><% } }) %>
           </div>
           <nav class="pipe-legend" aria-label="Prospects by stage">
             <% today.stages.forEach(stage => { %>
-            <a href="/prospects?status=<%= stage %>" data-stage="<%= stage %>"><i aria-hidden="true"></i><%= stageLabel(stage) %><strong><%= today.counts[stage] %></strong></a>
+            <a href="/prospects?status=<%= stage %>" data-stage="<%= stage %>"><i aria-hidden="true"></i><%= stageLabel(stage) %><strong><%= today.counts[stage] %></strong><% if (today.values[stage]) { %><span class="pipe-money"><%= today.formatMoney(today.values[stage]) %></span><% } %></a>
             <% }) %>
           </nav>
         </section>

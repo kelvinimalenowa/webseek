@@ -6,6 +6,7 @@ const Task = require('./models/task')
 const dates = require('../config/crm-dates')
 const { readContact } = require('../config/contact')
 const outreach = require('../config/outreach')
+const money = require('../config/money')
 
 const STAGES = ['new', 'contacted', 'interested', 'won', 'lost']
 const CONTACT_METHODS = ['email', 'phone', 'meeting', 'other']
@@ -183,6 +184,8 @@ async function renderBusiness(req, res, options = {}) {
         formatFindingText: options.formatFindingText,
         crm: {
             stages: STAGES, stage, entryMethods: ENTRY_METHODS, draft,
+            formatMoney: money.formatMoney, valueError: options.valueError || '',
+            valueInput: options.valueInput ?? (typeof prospect.estimatedValue === 'number' ? String(prospect.estimatedValue) : ''),
             contactValues: options.contactValues || prospect.contact || { name: '', role: '', email: '', phone: '' },
             contactError: options.contactError || '',
             notice: NOTICES[req.query.notice] || '',
@@ -209,14 +212,16 @@ async function todayData(userId) {
     const today = dates.today()
     const weekEnd = dates.addDays(today, 7)
     const [prospects, openTasks] = await Promise.all([
-        Prospect.find({ user: userId }).select('name status lastContactOn createdAt').lean(),
+        Prospect.find({ user: userId }).select('name status lastContactOn estimatedValue createdAt').lean(),
         Task.find({ user: userId, completedAt: null }).sort({ dueOn: 1, createdAt: 1, _id: 1 }).select('prospect title dueOn').lean()
     ])
     const byId = new Map(prospects.map(prospect => [String(prospect._id), prospect]))
     const counts = Object.fromEntries(STAGES.map(name => [name, 0]))
+    const values = Object.fromEntries(STAGES.map(name => [name, 0]))
     for (const prospect of prospects) {
         prospect.stage = STAGES.includes(prospect.status) ? prospect.status : 'new'
         counts[prospect.stage]++
+        if (typeof prospect.estimatedValue === 'number') values[prospect.stage] += prospect.estimatedValue
     }
     // Only follow-ups whose prospect belongs to this user are shown.
     const tasks = openTasks.filter(task => byId.has(String(task.prospect)))
@@ -234,6 +239,8 @@ async function todayData(userId) {
         due: tasks.filter(task => task.dueOn <= today),
         upcoming: tasks.filter(task => task.dueOn > today && task.dueOn <= weekEnd),
         quiet, quietDays: QUIET_DAYS, counts, total: prospects.length, stages: STAGES,
+        values, openValue: ACTIVE_STAGES.reduce((sum, name) => sum + values[name], 0), wonValue: values.won,
+        formatMoney: money.formatMoney,
         today, todayLabel: dates.longDate(today),
         formatDate: dates.formatDate, dueState: date => dates.dueState(date, today)
     }
@@ -243,7 +250,7 @@ async function todayData(userId) {
 // earliest open follow-up and the mobile speed score. Counts feed the filters.
 async function prospectsData(userId, stage = '') {
     const all = await Prospect.find({ user: userId })
-        .select('name industry location status lastContactOn mobileAnalysis.performance createdAt')
+        .select('name industry location status lastContactOn estimatedValue mobileAnalysis.performance createdAt')
         .sort({ createdAt: -1, _id: -1 }).lean()
     const counts = Object.fromEntries(STAGES.map(name => [name, 0]))
     for (const prospect of all) {
@@ -267,7 +274,7 @@ async function prospectsData(userId, stage = '') {
     })
     return {
         prospects: rows, counts, total: all.length, selectedStage: stage, stages: STAGES,
-        formatDate: dates.formatDate, dueState: date => dates.dueState(date, today)
+        formatMoney: money.formatMoney, formatDate: dates.formatDate, dueState: date => dates.dueState(date, today)
     }
 }
 
@@ -312,6 +319,20 @@ function registerRoutes(app, formatFindingText) {
             }
             return res.redirect(303, timeline(req, { notice: 'contactSaved' }, 'summary-contact'))
         } catch { return res.status(500).send('Couldn\'t save the contact. Try again.') }
+    })
+
+    // Estimated value, edited from the summary band. Empty clears it.
+    app.post('/prospects/:id/value', async (req, res) => {
+        try {
+            if (!await ownedProspect(req, res)) return
+            const view = ['overview', 'timeline', 'audit'].includes(req.body?.view) ? req.body.view : 'overview'
+            const { value, error } = money.parseMoney(req.body?.estimatedValue)
+            if (error) return await render(req, res, { status: 400, valueError: error, valueInput: text(req.body?.estimatedValue), forceView: view })
+            const prospect = await Prospect.findOneAndUpdate({ _id: req.params.id, user: req.session.userId },
+                { $set: { estimatedValue: value } }, { returnDocument: 'after', runValidators: true })
+            if (!prospect) return res.status(404).send('Prospect not found.')
+            return res.redirect(303, `/prospects/${req.params.id}?view=${view}#summary-value`)
+        } catch { return res.status(500).send('Couldn\'t save the value. Try again.') }
     })
 
     // The stage control in the summary band. Submitting the current stage is a no-op.

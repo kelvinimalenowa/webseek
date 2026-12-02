@@ -230,3 +230,13 @@
   .summary-head h1 { font-size:1.375rem; }
   .crm-form-row, .composer-options { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Estimated value in the Stage box */
+.summary-money { margin-top:10px; }
+.summary-amount { font-size:1.125rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.summary-amount span { color:var(--app-muted); font-size:.75rem; font-weight:500; }
+.summary-popover--small { width:220px; }
+.money-input { display:flex; align-items:center; border:1px solid var(--app-line); border-radius:var(--app-control-radius); background:var(--app-paper); }
+.money-input span { padding-left:10px; color:var(--app-muted); }
+.crm-form .money-input input { border:0; padding-left:4px; }
+.money-input:focus-within { outline:3px solid var(--app-navy); outline-offset:2px; }

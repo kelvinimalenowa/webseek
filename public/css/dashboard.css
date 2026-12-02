@@ -20,6 +20,9 @@
 .pipe-legend a { display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; color:var(--app-muted); font-size:.875rem; text-decoration:none; }
 .pipe-legend a:hover { background:var(--app-tint); color:var(--app-text); }
 .pipe-legend i { width:10px; height:10px; border-radius:3px; background:var(--stage-color); }
+.pipe-totals { display:flex; flex-wrap:wrap; gap:4px 24px; margin:0 0 12px; color:var(--app-muted); font-size:.875rem; }
+.pipe-totals strong { margin-left:6px; color:var(--app-text); font-size:1.25rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.pipe-money { color:var(--app-muted); font-size:.8125rem; font-variant-numeric:tabular-nums; }
 .pipe-legend strong { color:var(--app-text); font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; }
 
 .today-grid { display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:20px; align-items:start; }

@@ -63,6 +63,15 @@ const prospectSchema = new mongoose.Schema({
         default: null
     },
 
+    // Estimated project value in whole dollars (step 5). Optional.
+    estimatedValue: {
+        type: Number,
+        min: 0,
+        max: 1000000,
+        default: null,
+        validate: { validator: value => value === null || Number.isInteger(value), message: 'Use whole dollars.' }
+    },
+
     status: {
         type: String,
         enum: ['new', 'contacted', 'interested', 'won', 'lost'],

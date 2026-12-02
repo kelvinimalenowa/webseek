@@ -52,3 +52,4 @@
   .pipeline .pipeline-num { text-align:left; }
   .pipeline-score { justify-items:start; }
 }
+.pipeline-value { font-weight:600; }

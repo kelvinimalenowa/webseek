@@ -36,6 +36,21 @@
         </select>
         <button class="summary-button" type="submit" data-stage-save>Save</button>
       </form>
+      <div class="summary-money" id="summary-value">
+        <% const hasValue = typeof prospect.estimatedValue === 'number' %>
+        <% if (hasValue) { %><p class="summary-amount"><%= crm.formatMoney(prospect.estimatedValue) %> <span>est. value</span></p><% } %>
+        <details class="summary-edit" data-crm-menu <%= crm.valueError ? 'open' : '' %>>
+          <summary><%= hasValue ? 'Edit value' : 'Add value' %></summary>
+          <div class="summary-popover summary-popover--small">
+            <% if (crm.valueError) { %><p id="value-error" class="crm-error" role="alert"><%= crm.valueError %></p><% } %>
+            <form class="crm-form summary-form" action="<%= businessPath %>/value" method="POST" <%- crm.valueError ? 'aria-describedby="value-error"' : '' %>>
+              <input type="hidden" name="view" value="<%= selectedView %>" data-current-view>
+              <div><label for="estimated-value">Estimated value</label><div class="money-input"><span aria-hidden="true">$</span><input id="estimated-value" name="estimatedValue" type="text" inputmode="decimal" maxlength="14" value="<%= crm.valueInput %>" placeholder="2,500" autocomplete="off"></div></div>
+              <button class="app-primary-link" type="submit">Save value</button>
+            </form>
+          </div>
+        </details>
+      </div>
     </section>
 
     <section class="summary-cell" data-due="<%= nextState %>" aria-labelledby="summary-next-label">

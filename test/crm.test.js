@@ -8,6 +8,7 @@ const ejs = require('ejs')
 const dates = require('../config/crm-dates')
 const contact = require('../config/contact')
 const outreach = require('../config/outreach')
+const money = require('../config/money')
 const ActivityModel = require('../app/models/activity')
 const TaskModel = require('../app/models/task')
 const root = path.resolve(__dirname, '..')
@@ -119,7 +120,7 @@ function fixture() {
         }
     }
     const module = { exports:{} }
-    const dependencies = { 'mongoose':mongo, '../config/crm-dates':dates, '../config/contact':contact, '../config/outreach':outreach, ...models }
+    const dependencies = { 'mongoose':mongo, '../config/crm-dates':dates, '../config/contact':contact, '../config/outreach':outreach, '../config/money':money, ...models }
     vm.runInNewContext(fs.readFileSync(path.join(root,'app/crm.js'),'utf8'), {
         module, exports:module.exports, URL, URLSearchParams, Date, Promise, Number, Math, Error,
         require: name => { assert(name in dependencies, name); return dependencies[name] }
@@ -530,4 +531,38 @@ test('Draft outreach renders on the timeline, and Log as sent records email, fol
     assert.equal(f.db.tasks.length,tasks);assert.equal(f.db.activities.filter(a=>a.method==='stage').length,1)
     // Other users' prospects are rejected.
     response=await f.call('/prospects/:id/outreach',f.req({subject:'Hi',body:'Body'},prospectB));assert.equal(response.code,404)
+})
+
+test('estimated value: parsing, saving, clearing, and totals on the list and Today', async () => {
+    assert.deepEqual(money.parseMoney('$2,500'),{value:2500});assert.deepEqual(money.parseMoney(''),{value:null})
+    for (const bad of ['abc','-5','2000000','1.234',['1'],{}]) assert(money.parseMoney(bad).error,JSON.stringify(bad))
+    assert.equal(money.formatMoney(12500),'$12,500');assert.equal(money.formatMoney(null),'')
+
+    const f=fixture();f.db.prospects[0].notes=undefined
+    let response=await f.call('/prospects/:id/value',f.req({estimatedValue:'$2,500',view:'timeline'}))
+    assert.equal(response.redirect[0],303);assert.equal(response.redirect[1],`/prospects/${prospectA}?view=timeline#summary-value`);assert.equal(f.db.prospects[0].estimatedValue,2500)
+    response=await f.call('/prospects/:id/value',f.req({estimatedValue:'lots',view:'audit'}))
+    assert.equal(response.code,400);assert.equal(response.data.businessView,'audit');assert.equal(response.data.crm.valueInput,'lots');assert(response.data.crm.valueError)
+    assert.equal(f.db.prospects[0].estimatedValue,2500)
+    const html=await ejs.renderFile(path.join(root,'views/business.ejs'),response.data,views)
+    assert(html.includes('id="value-error"'));assert(html.includes('value="lots"'));assert(html.includes('value="audit" data-current-view'))
+    response=await f.call('/prospects/:id/value',f.req({estimatedValue:'',view:'bogus'}))
+    assert.equal(response.redirect[1],`/prospects/${prospectA}?view=overview#summary-value`);assert.equal(f.db.prospects[0].estimatedValue,null)
+    response=await f.call('/prospects/:id/value',f.req({estimatedValue:'100'},prospectB));assert.equal(response.code,404)
+    assert.equal(f.db.prospects[1].estimatedValue,undefined)
+
+    const P=f.models['./models/prospect']
+    f.db.prospects[0].estimatedValue=1500
+    await P.create({user:userA,name:'Cafe',status:'contacted',estimatedValue:4000})
+    await P.create({user:userA,name:'Gym',status:'won',estimatedValue:3000})
+    await P.create({user:userA,name:'Shop',status:'lost',estimatedValue:9000})
+    await P.create({user:userA,name:'Deli',status:'interested'})
+    await P.create({user:userB,name:'Private',status:'contacted',estimatedValue:999999})
+    const today=await f.crm.todayData(userA)
+    assert.equal(today.openValue,5500);assert.equal(today.wonValue,3000);assert.equal(today.values.lost,9000);assert.equal(today.values.contacted,4000)
+    const dash=await ejs.renderFile(path.join(root,'views/dashboard.ejs'),{firstName:'Sample',today},views)
+    assert(dash.includes('Open pipeline <strong>$5,500</strong>'));assert(dash.includes('Won <strong>$3,000</strong>'));assert(dash.includes('$4,000'))
+    const list=await f.crm.prospectsData(userA)
+    const page=await ejs.renderFile(path.join(root,'views/prospects.ejs'),{firstName:'Sample',list},views)
+    assert(page.includes('>$4,000<'));assert(page.includes('>$1,500<'));assert(page.includes('Not set'));assert(!page.includes('999,999'))
 })

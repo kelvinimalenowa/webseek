@@ -9,6 +9,8 @@
     const activate = view => {
         if (!views.includes(view)) return
         root.dataset.businessView = view
+        // Forms that return to the current tab follow client-side tab changes.
+        for (const input of root.querySelectorAll('[data-current-view]')) input.value = view
         for (const panel of panels) panel.hidden = panel.dataset.businessPanel !== view
         for (const tab of tabs) {
             const selected = tab.dataset.businessTab === view
