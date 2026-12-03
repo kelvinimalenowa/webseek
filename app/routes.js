@@ -196,9 +196,7 @@ module.exports = function (app) {
             let businesses = []
             let error = ''
 
-            if (hasSearched && res.locals.isDemo) {
-                error = 'Search is off in the demo. Sign up to search real businesses.'
-            } else if (hasSearched) {
+            if (hasSearched) {
                 try {
                     const places = await searchBusinesses(location, industry)
 
