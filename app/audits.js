@@ -28,7 +28,6 @@ function registerRoutes(app, dependencies = {}) {
         const notice = code => res.redirect(303, `${destination}?auditNotice=${code}#analysis-heading`)
         const mode = req.body?.auditMode === undefined ? 'combined' : req.body.auditMode
         if (!['combined', 'content'].includes(mode)) return errorRedirect('scope')
-        if (req.session.demo === true) return errorRedirect('demo')
         const token = randomUUID()
         let hasLease = false
         try {
@@ -39,6 +38,8 @@ function registerRoutes(app, dependencies = {}) {
                 website = new URL(prospect.website)
                 if (!['http:', 'https:'].includes(website.protocol) || website.username || website.password || website.port || website.href.length > 2048) throw Error()
             } catch { return errorRedirect('website') }
+            // Demo sample businesses use made-up .example addresses: nothing to fetch.
+            if (website.hostname.endsWith('.example')) return errorRedirect('sample')
 
             const startedAt = now()
             // Atomic lease prevents duplicate API calls across tabs/instances.
