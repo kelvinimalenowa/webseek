@@ -3,7 +3,8 @@ const http = require('node:http')
 const https = require('node:https')
 const { BlockList, isIP } = require('node:net')
 
-const MAX_BYTES = 500_000
+// Site builders like Wix and Squarespace often send 800 KB+ homepages.
+const MAX_BYTES = 2_000_000
 const TIMEOUT_MS = 20_000
 const MAX_REDIRECTS = 3
 const privateIPv4 = new BlockList()
@@ -106,7 +107,7 @@ function requestPage(url, address, signal) {
             }
             if (Number(res.headers['content-length']) > MAX_BYTES) {
                 res.destroy()
-                return reject(failure('The homepage exceeds the 500 KB inspection limit.'))
+                return reject(failure('The homepage exceeds the 2 MB inspection limit.'))
             }
             const chunks = []
             let bytes = 0
@@ -114,7 +115,7 @@ function requestPage(url, address, signal) {
             res.on('data', chunk => {
                 bytes += chunk.length
                 if (bytes > MAX_BYTES) {
-                    reject(failure('The homepage exceeds the 500 KB inspection limit.'))
+                    reject(failure('The homepage exceeds the 2 MB inspection limit.'))
                     res.destroy()
                 } else chunks.push(chunk)
             })
