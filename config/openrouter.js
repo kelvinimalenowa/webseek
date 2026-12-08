@@ -123,11 +123,54 @@ function validateReport(report, facts) {
     }
 }
 
-async function generateAudit({ businessName, facts }) {
+const MODEL_ID = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+:free$/
+const MAX_ATTEMPTS = 3
+const TIME_BUDGET_MS = 150000
+const ATTEMPT_TIMEOUT_MS = 90000
+const MIN_ATTEMPT_MS = 20000
+const MODEL_LIST_TTL_MS = 60 * 60 * 1000
+
+// An error that a different model might not hit (removed model, busy endpoint,
+// bad output). Key and account problems are the same for every model.
+function modelError(message, tryNextModel = true) {
+    return Object.assign(new Error(message), { tryNextModel })
+}
+
+// Backups from OPENROUTER_FALLBACK_MODELS, comma separated, tried in order.
+function fallbackModels() {
+    return (process.env.OPENROUTER_FALLBACK_MODELS || '').split(',')
+        .map(id => id.trim()).filter(id => MODEL_ID.test(id))
+}
+
+// Last resort: free models OpenRouter lists right now that support the strict
+// report schema. Skips very small models (under 7B) that can't write the report.
+let modelList = null
+async function discoverFreeModels() {
+    if (modelList && Date.now() - modelList.at < MODEL_LIST_TTL_MS) return modelList.ids
+    try {
+        const response = await fetch('https://openrouter.ai/api/v1/models', { redirect: 'error', signal: AbortSignal.timeout(10000) })
+        if (!response.ok) return []
+        const { data } = await response.json()
+        const tooSmall = id => { const size = id.match(/(\d+(?:\.\d+)?)b\b/i); return size && Number(size[1]) < 7 }
+        const ids = (Array.isArray(data) ? data : []).filter(model => typeof model?.id === 'string' && MODEL_ID.test(model.id) &&
+            Array.isArray(model.supported_parameters) && model.supported_parameters.includes('structured_outputs') &&
+            Number(model.context_length) >= 32000 && !(typeof model.top_provider?.max_completion_tokens === 'number' && model.top_provider.max_completion_tokens < 4200) &&
+            !tooSmall(model.id)).map(model => model.id)
+        modelList = { at: Date.now(), ids }
+        return ids
+    } catch {
+        return []
+    }
+}
+
+// fallback: true (used by the app) tries other free models when one fails.
+// Without it, exactly one request is made to OPENROUTER_MODEL, which keeps
+// scripts/compare-audit-models.js comparisons honest.
+async function generateAudit({ businessName, facts, fallback = false, log = console.warn }) {
     const apiKey = process.env.OPENROUTER_API_KEY?.trim()
-    const model = process.env.OPENROUTER_MODEL?.trim() || 'baidu/ernie-5.5-flash-preview:free'
+    const model = process.env.OPENROUTER_MODEL?.trim() || 'nvidia/nemotron-3.5-super-vl:free'
     if (!apiKey) throw new Error('OPENROUTER_API_KEY is missing from .env.')
-    if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+:free$/.test(model)) {
+    if (!MODEL_ID.test(model)) {
         throw new Error('This test only accepts a specific model ID ending in :free.')
     }
     if (typeof businessName !== 'string' || !businessName.trim() || businessName.length > 200 ||
@@ -138,7 +181,35 @@ async function generateAudit({ businessName, facts }) {
         facts.reduce((length, fact) => length + fact.text.length, 0) > 32000) {
         throw new Error('Provide a business name and a small set of uniquely identified website facts.')
     }
+    if (!fallback) return requestReport({ apiKey, model, businessName, facts, timeoutMs: ATTEMPT_TIMEOUT_MS })
 
+    const deadline = Date.now() + TIME_BUDGET_MS
+    const configured = [model, ...fallbackModels()]
+    const tried = []
+    let discovered = null
+    let lastError = null
+    while (tried.length < MAX_ATTEMPTS) {
+        let next = configured.find(id => !tried.includes(id))
+        if (!next) {
+            discovered ??= await discoverFreeModels()
+            next = discovered.find(id => !tried.includes(id))
+        }
+        const remaining = deadline - Date.now()
+        if (!next || remaining < MIN_ATTEMPT_MS) break
+        tried.push(next)
+        try {
+            return await requestReport({ apiKey, model: next, businessName, facts, timeoutMs: Math.min(ATTEMPT_TIMEOUT_MS, remaining) })
+        } catch (error) {
+            if (!error.tryNextModel) throw error
+            lastError = error
+            log(`Audit model ${next} failed, trying another: ${error.message.split('\n')[0]}`)
+        }
+    }
+    if (tried.length > 1) lastError.message += `\nModels tried: ${tried.join(', ')}.`
+    throw lastError
+}
+
+async function requestReport({ apiKey, model, businessName, facts, timeoutMs }) {
     let response
     try {
         response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -189,12 +260,13 @@ Each title must be under 160 characters, each limitation under 600 characters, a
                     { role: 'user', content: JSON.stringify({ businessName, facts }) }
                 ]
             }),
-            signal: AbortSignal.timeout(90000)
+            signal: AbortSignal.timeout(timeoutMs)
         })
     } catch (error) {
-        throw new Error(error.name === 'TimeoutError'
-            ? 'OpenRouter timed out. No automatic retry was made.'
-            : 'OpenRouter could not be reached. No automatic retry was made.')
+        // A timeout is one slow model. Unreachable means OpenRouter itself is down.
+        throw error.name === 'TimeoutError'
+            ? modelError('OpenRouter timed out.')
+            : modelError('OpenRouter could not be reached.', false)
     }
 
     if (!response.ok) {
@@ -235,22 +307,25 @@ Each title must be under 160 characters, each limitation under 600 characters, a
         }
         const retryAfter = response.headers?.get?.('retry-after')
         if (retryAfter) lines.push(`Retry after: ${clean(retryAfter)}${/^\d+$/.test(retryAfter) ? ' seconds' : ''}`)
-        lines.push('No automatic retry or paid-model fallback was made.')
-        throw new Error(lines.join('\n'))
+        lines.push('No paid-model fallback was made.')
+        throw modelError(lines.join('\n'), ![401, 402].includes(response.status))
     }
     let data
     try { data = await response.json() }
-    catch { throw new Error('OpenRouter returned an invalid API response.') }
-    if (!data || typeof data !== 'object' || data.error) throw new Error('OpenRouter returned a provider error.')
+    catch { throw modelError('OpenRouter returned an invalid API response.') }
+    if (!data || typeof data !== 'object' || data.error) throw modelError('OpenRouter returned a provider error.')
     const choice = data.choices?.[0]
-    if (choice?.finish_reason === 'length') throw new Error('The report was cut off at the output limit.')
-    if (choice?.message?.refusal) throw new Error('The model declined to generate this report.')
-    if (typeof choice?.message?.content !== 'string') throw new Error('No report text was returned.')
+    if (choice?.finish_reason === 'length') throw modelError('The report was cut off at the output limit.')
+    if (choice?.message?.refusal) throw modelError('The model declined to generate this report.')
+    if (typeof choice?.message?.content !== 'string') throw modelError('No report text was returned.')
     let report
     try { report = JSON.parse(choice.message.content) }
-    catch { throw new Error('The model did not return valid JSON. No report was saved.') }
-    return { model: data.model || model, report: validateReport(report, facts), usage: data.usage || null }
+    catch { throw modelError('The model did not return valid JSON. No report was saved.') }
+    try { report = validateReport(report, facts) }
+    catch (error) { error.tryNextModel = true; throw error }
+    return { model: data.model || model, report, usage: data.usage || null }
 }
 
 module.exports = generateAudit
 module.exports.validateReport = validateReport
+module.exports.clearModelList = () => { modelList = null }

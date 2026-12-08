@@ -83,7 +83,7 @@ Built with Node.js, Express, MongoDB, and EJS. It uses SerpApi for business disc
 
 1. WebSeek fetches the business homepage. It blocks private network addresses, follows at most 3 redirects, and stops at 2 MB or 20 seconds.
 2. PageSpeed runs on mobile and desktop at the same time. If one fails, the report still uses the other.
-3. The facts from both steps are numbered and sent to the AI model with a strict response format. Every claim in the report has to cite a fact number.
+3. The facts from both steps are numbered and sent to the AI model with a strict response format. Every claim in the report has to cite a fact number. If the model is unavailable, busy, or returns a bad report, WebSeek tries up to two other free models.
 4. WebSeek checks the report again before saving it, so a bad response never replaces a good report.
 
 Scores describe the tested page and device conditions. They are not search-engine rankings. Score colors are green for 80 to 100, yellow for 60 to 79, and red below 60.
@@ -108,7 +108,9 @@ Use Node.js 24 and your own MongoDB Atlas database and API keys.
    SERPAPI_API_KEY=your-serpapi-key
    PAGESPEED_API_KEY=your-pagespeed-insights-key
    OPENROUTER_API_KEY=your-openrouter-key
-   OPENROUTER_MODEL=an-openrouter-model-id
+   OPENROUTER_MODEL=an-openrouter-model-id-ending-in-:free
+   # Optional backups, tried in order if the main model fails
+   OPENROUTER_FALLBACK_MODELS=backup-model:free,another-model:free
    DEMO_PASSWORD=password-for-the-shared-demo-login
    ```
 

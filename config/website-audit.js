@@ -141,7 +141,7 @@ function createWebsiteAuditor(dependencies = {}) {
         const pagespeedFinished = performance.now()
         for (const warning of warnings) onProgress(`Warning: ${warning}`)
         onProgress('3/3 Generating one report from the combined evidence…')
-        const result = await generate({ businessName: businessName.trim(), facts })
+        const result = await generate({ businessName: businessName.trim(), facts, fallback: true })
         const finished = performance.now()
         const seconds = duration => Number((duration / 1000).toFixed(1))
         const audit = {
