@@ -2,79 +2,95 @@
 
 **Discover businesses. Find website opportunities. Connect with your next client.**
 
-WebSeek is a full-stack prospecting application that helps freelance web developers discover businesses, review their websites, and organize potential clients in one place.
+WebSeek is a full-stack prospecting CRM for freelance web developers. It finds local businesses, audits their websites, and tracks each one from first contact to a won deal.
 
-Built with Node.js, Express, MongoDB, and EJS, WebSeek integrates SerpApi for business discovery and Google's PageSpeed Insights API to analyze website performance, SEO, and accessibility on mobile and desktop.
+Built with Node.js, Express, MongoDB, and EJS. It uses SerpApi for business discovery, Google PageSpeed Insights for mobile and desktop scores, and OpenRouter to write an evidence-based website report.
 
 ## 🔗 Live Application
 
-[Explore WebSeek](https://webseek.onrender.com/)
+[Explore WebSeek](https://webseek.onrender.com/). Click **Try the demo** on the login page to get your own private copy of sample data. No account needed.
 
-<!-- Add a Project Preview section here when a current screenshot is available. -->
+## Project Preview
+
+![WebSeek Today dashboard with follow-ups, a pipeline bar, and prospects going quiet](assets/today-dashboard.jpg)
 
 ## Features
 
-- **User Authentication:** Sign up, log in, and access your own saved prospects with persistent sessions.
-- **Business Discovery:** Search for businesses by location and industry using Google Maps results through SerpApi.
-- **Saved Prospects:** Save businesses to your personal prospect list and open their individual business pages.
-- **Website Analysis:** Analyze mobile and desktop performance, SEO, and accessibility with one request from the business page.
-- **Specific Findings:** Review SEO and accessibility issues, with links explaining how to address them.
-- **Visual Scores:** View animated score gauges with WebSeek's green, yellow, and red color bands.
-- **Prospect Stages:** Track businesses as New, Contacted, Interested, Won, or Lost, and filter your saved list by status.
-- **Client Notes:** Save research, observations, and proposal ideas for each business.
-- **Dashboard Overview:** View prospect counts by stage and your most recently saved businesses.
-- **Prospect Management:** Delete saved prospects, including their notes and analysis.
-- **Responsive Design:** Custom cream, purple, and pale blue interface with shared navigation across the workspace.
+### Find and audit
+
+- **Business Discovery:** Search for businesses by location and industry using Google Maps results through SerpApi, then save the good fits.
+- **Website Audit:** One click inspects the business homepage, runs PageSpeed on mobile and desktop, and writes a report covering messaging, trust, conversion, SEO, performance, and accessibility.
+- **Evidence-Based Reports:** Every finding cites the facts it came from. Reports list strengths and the top 3 priorities to fix, and are checked again before they're saved.
+- **Visual Scores:** Animated score gauges for performance, SEO, and accessibility on both devices, with specific SEO and accessibility findings.
+
+### Track the deal
+
+- **Today Dashboard:** Follow-ups that are due or overdue, what's coming this week, prospects going quiet (no contact in 14 days), and a pipeline bar with open and won dollar totals.
+- **Pipeline Table:** Every saved prospect with its stage, last contact, next follow-up, and estimated value. Filter by stage.
+- **Prospect Stages:** Move businesses through New, Contacted, Interested, Won, and Lost.
+- **Timeline:** Log emails, calls, meetings, and notes on each prospect. Stage changes are recorded automatically.
+- **Follow-up Tasks:** Set due dates, then mark them done, edit them, or delete them.
+- **Contact Details and Value:** Save a contact name, role, email, and phone, plus an estimated project value.
+- **Draft Outreach:** Builds an email draft from the audit's top priorities. Open it in your email app or copy it, then log it on the timeline with a follow-up.
+
+### Accounts and demo
+
+- **User Authentication:** Sign up and log in with hashed passwords and sessions stored in MongoDB.
+- **Try the Demo:** Each visitor gets a private copy of 15 sample businesses. It's deleted when they log out, or after 2 hours.
 
 ## Tech Stack
 
 ### Frontend
 
-- HTML5
-- CSS3
-- JavaScript
-- EJS
+- HTML5, CSS3, and JavaScript
+- EJS templates and partials
 - SVG score gauges and CSS animations
 
 ### Backend
 
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
+- Node.js and Express
+- MongoDB and Mongoose
 - bcrypt
 - express-session and connect-mongo
+- parse5 (reads homepage HTML for the audit)
 - markdown-it
 
-### APIs & Deployment
+### APIs and Deployment
 
-- SerpApi — Google Maps business search
-- Google PageSpeed Insights API — Lighthouse website analysis
+- SerpApi for Google Maps business search
+- Google PageSpeed Insights API for Lighthouse scores
+- OpenRouter for the written website report
 - MongoDB Atlas
 - Render
 
 ## Credits & Acknowledgments
 
-- **[FreeFrontend](https://freefrontend.com/)** — The dashboard example shared during development inspired the sidebar and workspace layout, adapted to WebSeek's theme and functionality.
-- **[SerpApi](https://serpapi.com/)** — Used to retrieve business listings, addresses, categories, and available website links.
-- **[Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)** — Used to retrieve mobile and desktop Lighthouse scores and audit findings.
-- WebSeek is my Demo Day project, built step by step with automated assistance for portions of the application logic, EJS templates, and CSS.
+- **[FreeFrontend](https://freefrontend.com/):** The dashboard example shared during development inspired the sidebar and workspace layout, adapted to WebSeek's theme and functionality.
+- **[SerpApi](https://serpapi.com/):** Used to retrieve business listings, addresses, categories, and available website links.
+- **[Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started):** Used to retrieve mobile and desktop Lighthouse scores and audit findings.
+- **[OpenRouter](https://openrouter.ai/):** Its API is used to draft the written website reports from the collected homepage and PageSpeed evidence.
 
 ## How It Works
 
-1. **Create an account** and log in to your workspace.
-2. **Search Discover** by entering a location and an optional industry or business type.
-3. **Review business results** and save potential clients to your prospects list.
-4. **Open a saved business** to see its information and manage its stage.
-5. **Analyze its website** to retrieve mobile and desktop scores, along with specific SEO and accessibility findings.
-6. **Add client notes** to organize your research and prepare for outreach.
-7. **Track your progress** through the dashboard and status filters.
+1. **Create an account,** or click **Try the demo.**
+2. **Search Discover** with a location and an optional industry, then save businesses to your prospects.
+3. **Open a prospect** and run a website audit.
+4. **Review the report** and use Draft outreach to start the conversation.
+5. **Log each touchpoint** on the timeline and set a follow-up.
+6. **Check Today** each morning to see who needs attention.
 
-Analysis results are saved with the prospect. Scores describe the tested page and device conditions; they are not search-engine rankings. WebSeek's display colors use green for 80–100, yellow for 60–79, and red below 60.
+### How the audit works
+
+1. WebSeek fetches the business homepage. It blocks private network addresses, follows at most 3 redirects, and stops at 2 MB or 20 seconds.
+2. PageSpeed runs on mobile and desktop at the same time. If one fails, the report still uses the other.
+3. The facts from both steps are numbered and sent to the AI model with a strict response format. Every claim in the report has to cite a fact number.
+4. WebSeek checks the report again before saving it, so a bad response never replaces a good report.
+
+Scores describe the tested page and device conditions. They are not search-engine rankings. Score colors are green for 80 to 100, yellow for 60 to 79, and red below 60.
 
 ## Running Locally
 
-Use Node.js 24 and your own MongoDB Atlas database and API credentials.
+Use Node.js 24 and your own MongoDB Atlas database and API keys.
 
 1. Clone the repository and install dependencies:
 
@@ -91,9 +107,12 @@ Use Node.js 24 and your own MongoDB Atlas database and API credentials.
    SESSION_SECRET=replace-with-a-long-random-secret
    SERPAPI_API_KEY=your-serpapi-key
    PAGESPEED_API_KEY=your-pagespeed-insights-key
+   OPENROUTER_API_KEY=your-openrouter-key
+   OPENROUTER_MODEL=an-openrouter-model-id
+   DEMO_PASSWORD=password-for-the-shared-demo-login
    ```
 
-   Allow your development machine to connect to your Atlas database. Keep `.env` out of Git; API keys are loaded on the server.
+   Allow your machine to connect to your Atlas database. Keep `.env` out of Git. API keys are only used on the server.
 
 3. Start the server:
 
@@ -101,15 +120,19 @@ Use Node.js 24 and your own MongoDB Atlas database and API credentials.
    npm start
    ```
 
-4. Visit `http://localhost:3001` and create an account.
+4. Visit `http://localhost:3001` and create an account, or click **Try the demo.**
 
-Business search and website analysis require internet access and available API quota. Website analysis runs for both devices and may take up to 90 seconds.
+Business search and audits need internet access and API quota. An audit usually takes 30 to 90 seconds.
+
+### Scripts
+
+- `npm test` runs the automated tests.
+- `node scripts/reset-demo.js` creates or refills the shared demo login (`demo@example.com`, password from `DEMO_PASSWORD`) with fresh sample data dated around today.
 
 ## Future Improvements
 
-- Add website screenshot previews to saved business pages.
-- Move stage management into the business information section.
-- Add follow-up tasks and reminders for outreach.
+- Run an independent website audit on any URL without saving the business as a prospect first.
+- Send outreach emails from inside WebSeek and log them automatically.
+- Write outreach drafts with AI based on the full audit, not just a template.
 - Allow users to dismiss businesses that are not a good fit.
-- Explore automatically analyzing websites when a prospect is saved.
-- Continue refining the interface and business detail layout.
+- Explore automatically auditing websites when a prospect is saved.
