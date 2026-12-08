@@ -8,6 +8,14 @@ const session = require('express-session')
 const { MongoStore } = require('connect-mongo')
 
 const PORT = process.env.PORT || 3001
+// Render sets RENDER=true. Live traffic is HTTPS, local development is plain http.
+const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true'
+
+// Render's proxy handles HTTPS, so trust it to report the real protocol.
+// Without this, Express thinks requests are http and won't send a secure cookie.
+if (isProduction) {
+    app.set('trust proxy', 1)
+}
 
 app.set('view engine', 'ejs') //rendering pages
 
@@ -26,7 +34,7 @@ app.use(session({
     cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: false,
+        secure: isProduction,
         maxAge: 1000 * 60 * 60
     }
 }))
